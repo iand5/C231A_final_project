@@ -1,0 +1,26 @@
+# Energy-aware MPC for a small fixed-wing plane in wind
+
+ME C231A / EE C220B final project (Fall 2026).
+
+We compare a standard tracking MPC with an MPC that minimizes battery energy, for a 2D
+point-mass fixed-wing plane flying through known headwind, tailwind, and rising/sinking air.
+
+See [SCOPE.md](SCOPE.md) for the model, controllers, constraints, test cases, and milestones.
+
+## Planned layout
+
+    params/      plane parameters and wind fields
+    src/         model, simulator, controllers
+    notebooks/   experiments and plots
+    report/      technical report and figures
+
+## Setup
+
+    python -m venv .venv
+    .venv\Scripts\activate        (Windows)   or   source .venv/bin/activate
+    pip install -r requirements.txt
+
+## Deadlines
+
+- 11/22: 1-page overview
+- 12/15: report, video, peer evaluations
