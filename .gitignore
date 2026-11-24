@@ -6,3 +6,5 @@ venv/
 .DS_Store
 *.log
 results/
+# Overleaf write-up is its own git repo (synced with Overleaf, not GitHub)
+overleaf-writeup/

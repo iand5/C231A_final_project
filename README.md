@@ -9,6 +9,8 @@ See [SCOPE.md](SCOPE.md) for the model, controllers, constraints, test cases, an
 
 ## Planned layout
 
+    model/       Skywalker X8 parameters and model (x8_params.py), trim and mode checks
+                 (python x8_trim.py, python x8_modes.py)
     params/      plane parameters and wind fields
     src/         model, simulator, controllers
     notebooks/   experiments and plots
