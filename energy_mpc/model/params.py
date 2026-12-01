@@ -37,11 +37,16 @@ V_MIN, V_MAX = 10.6, 28.0          # airspeed [m/s]; V_MIN = 1.2 x 1-g speed at 
 Z_MIN, Z_MAX = 20.0, 300.0         # altitude [m]
 GAMMA_MAX = np.deg2rad(30.0)       # flight-path angle [rad]
 
+# ---- Actuator lag in the simulated plane (ASSUMED; the MPC model has none) ----
+TAU_T = 0.2        # throttle (motor and speed controller) time constant [s]
+TAU_ALPHA = 0.3    # angle of attack (pitch response through the autopilot) time constant [s]
+
 # ---- MPC ----
 DT = 0.5           # MPC step [s]
 N = 20             # horizon [steps]
 DD_MIN = 25.0      # minimum progress toward the goal per horizon [m] (energy MPC)
 R_G = 20.0         # goal radius: the run stops within this distance of the goal [m]
+CONE_SLOPE = 0.1   # goal cone: |z - z_G| <= R_G/2 + CONE_SLOPE * (x_G - x), both MPCs [-]
 
 # ---- Still-air cruise numbers (tools/x8_trim.py) ----
 V_C = 12.35        # best-range airspeed [m/s]

@@ -17,3 +17,4 @@ include = ["energy_mpc*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

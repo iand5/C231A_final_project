@@ -1,0 +1,68 @@
+"""The controllers, the speed-to-fly table, the actuator lag, saving runs, and the fair-energy metric."""
+import numpy as np
+import pytest
+
+from analysis.metrics import metrics
+from energy_mpc import Log, Simulator
+from energy_mpc.model import params as P, trim_state
+from energy_mpc.model.dynamics import mech_energy
+from energy_mpc.model.speed_to_fly import best_speed
+from energy_mpc.mpc import BaselineMPC, EnergyMPC
+from energy_mpc.wind import WindField
+
+S0, U0 = trim_state(P.V_C)
+
+
+def test_speed_to_fly():
+    assert best_speed(0.0, 0.0) == pytest.approx(P.V_C, abs=0.15)
+    assert best_speed(-6.0, 0.0) == pytest.approx(14.8, abs=0.2)       # faster into a headwind
+    assert best_speed(8.0, 0.0) < best_speed(0.0, 0.0)                 # slower with a tailwind
+    assert best_speed(0.0, -2.0) > best_speed(0.0, 0.0)                # faster through sinking air
+
+
+def test_actuator_lag_is_first_order():
+    sim = Simulator(WindField(), lag=(0.2, 0.3))
+    u_cmd, ua, s, t = U0 + np.array([0.2, 0.02]), U0.copy(), S0.copy(), 0.0
+    for _ in range(15):                                                 # 0.3 s
+        s, _, ua = sim.substep(s, u_cmd, t, ua)
+        t += sim.dt_sub
+    expected = u_cmd + (U0 - u_cmd) * np.exp(-0.3 / np.array([0.2, 0.3]))
+    np.testing.assert_allclose(ua, expected, rtol=1e-12)
+
+
+def test_log_save_and_load(tmp_path):
+    log = Simulator(WindField()).run(lambda t, s: U0, S0, (1500.0, 100.0), u0=U0, t_end=2.0)
+    log.ctrl, log.meta = {"lambda": np.arange(4.0)}, {"case": "still_air", "seed": None}
+    log.save(tmp_path / "run.npz")
+    back = Log.load(tmp_path / "run.npz")
+    np.testing.assert_array_equal(back.s, log.s)
+    np.testing.assert_array_equal(back.ctrl["lambda"], log.ctrl["lambda"])
+    assert back.meta == log.meta and back.end == log.end and back.goal == log.goal
+
+
+def test_fair_energy_prices_lost_height():
+    log = Simulator(WindField()).run(lambda t, s: U0, S0, (1500.0, 100.0), u0=U0, t_end=2.0)
+    log.s = log.s.copy()
+    log.s[-1, 1] -= 10.0                                               # pretend it ended 10 m lower
+    m = metrics(log)
+    assert m["fair energy [J]"] == pytest.approx(log.E_b[-1] + P.M * P.G * 10.0 / P.ETA_REF, rel=1e-9)
+
+
+def test_baseline_holds_cruise_in_still_air():
+    mpc = BaselineMPC(WindField(), (1500.0, 100.0), U0)
+    log = Simulator(WindField()).run(mpc, S0, (1500.0, 100.0), u0=U0, t_end=20.0)
+    assert np.abs(log.s[:, 2] - P.V_C).max() < 0.2
+    assert np.abs(log.s[:, 1] - 100.0).max() < 1.0
+    assert all(mpc.log()["success"])
+
+
+def test_energy_mpc_reaches_a_near_goal_at_best_range_speed():
+    goal = (400.0, 100.0)
+    mpc = EnergyMPC(WindField(), goal, U0)
+    log = Simulator(WindField()).run(mpc, S0, goal, u0=U0, t_end=60.0)
+    assert log.reached
+    c = mpc.log()
+    assert all(c["success"])
+    mid = log.s[(log.t > 5) & (log.t < 20), 2]
+    assert mid.mean() == pytest.approx(P.V_C, abs=0.5)                  # settles near best range
+    assert 4.0 < c["lambda"][10] < 6.0

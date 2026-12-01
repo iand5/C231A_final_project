@@ -1,17 +1,20 @@
-"""Steady level flight (trim) in still air, and the marginal efficiency eta_ref."""
+"""Steady flight (trim) in still air, and the marginal efficiency eta_ref."""
 import numpy as np
 from scipy.optimize import fsolve
 
 from .dynamics import battery_power_np, f_np, thrust_np
 
 
-def trim(V, z=100.0):
-    """Solve Vdot = gammadot = 0 at gamma = 0 for (alpha, delta_t)."""
+def trim(V, z=100.0, gamma=0.0, guess=(0.05, 0.2), full_output=False):
+    """Solve Vdot = gammadot = 0 at flight-path angle gamma for (alpha, delta_t).
+    delta_t may come out below 0 or above 1 when no real throttle setting can hold that flight.
+    full_output=True also returns whether the solve converged."""
     def eqs(v):
-        r = f_np([0.0, z, V, 0.0], [v[1], v[0]])
+        r = f_np([0.0, z, V, gamma], [v[1], v[0]])
         return [r[2], r[3]]
-    a, dt = fsolve(eqs, [0.05, 0.2], xtol=1e-12)
-    return float(a), float(dt)
+    sol, _, ok, _ = fsolve(eqs, list(guess), xtol=1e-12, full_output=True)
+    a, dt = float(sol[0]), float(sol[1])
+    return (a, dt, ok == 1) if full_output else (a, dt)
 
 
 def trim_state(V, z=100.0, x=0.0):
