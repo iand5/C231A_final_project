@@ -1,168 +1,87 @@
 # Project scope: energy-aware MPC for a small fixed-wing plane in wind
 
-ME C231A / EE C220B final project. Draft scope, for the team to edit.
+ME C231A / EE C220B final project. What we are doing, how we test it, and who does what.
+The math lives in [docs/model_and_mpc.md](docs/model_and_mpc.md); this page does not repeat it.
 
 ## 1. Question
 
-Does an MPC that minimizes battery energy fly differently, and use less energy, than a
-standard tracking MPC, when the plane flies through known wind?
+Can an MPC that minimizes battery energy fly a small electric plane to a goal point through wind
+using less energy than a standard MPC that just holds altitude and speed?
 
 ## 2. What is in and out
 
 | In scope | Out of scope |
 |---|---|
-| 2D flight in the vertical plane (forward distance and altitude) | Turning, 3D flight, attitude (pitch/roll) dynamics |
-| Point-mass plane model | Full 6-DOF model, PX4, hardware |
-| Known wind field, given to the controller | Estimating the wind in flight |
-| Simulation in Python (CasADi + IPOPT, plus a QP solver) | Real-time guarantees on embedded hardware |
-| Baseline tracking MPC vs. energy MPC | Learning-based or differentiable MPC |
+| 2D flight in the vertical plane (forward distance and altitude) | Turning, 3D flight |
+| Point-mass model of the Skywalker X8 (published parameters) | Pitch dynamics, full 6-DOF model, PX4, hardware |
+| Known, steady wind field given to the controller | Wind that changes in time; dynamic soaring |
+| Two nonlinear MPCs in Python (CasADi + IPOPT) | Linear/robust MPC, learning-based MPC |
+| Flying to a chosen goal point (position and altitude) | Real-time guarantees on embedded hardware |
+| Stretch: estimating the wind in flight | |
 
-## 3. Model
+## 3. Plan in one paragraph
 
-Point-mass plane in the vertical plane, with wind.
+Model the X8 as a point mass with throttle and angle of attack as inputs (4 states: position,
+altitude, airspeed, flight-path angle). Build two NMPCs with the same model and limits: a
+**baseline** that holds cruise altitude and speed, and an **energy-aware** MPC whose cost is battery
+energy used, minus credit for height and speed gained, plus a price per meter still to go to the
+goal. Fly both through the same wind cases and compare energy, time and limits. Details and
+numbers: [docs/model_and_mpc.md](docs/model_and_mpc.md).
 
-States: x = (p, h, V, gamma)
+## 4. Test cases
 
-- p: horizontal position (m)
-- h: altitude (m)
-- V: airspeed (m/s)
-- gamma: flight-path angle, the climb angle relative to the air (rad)
+Route: start at the goal altitude and cruise speed; goal point about 1-2 km ahead (TBD), same for
+every case.
 
-Inputs: u = (T, C_L)
+1. **Still air.** Sanity check: the energy MPC should settle near the best-range speed,
+   12.4 m/s (5.1 J/m), from [`model/x8_trim.py`](model/x8_trim.py).
+2. **Steady headwind.** Expect the energy MPC to fly faster.
+3. **Steady tailwind.** Expect it to fly slower.
+4. **Rising-air zone** (a smooth bump in vertical wind). Expect less throttle and some climbing.
+5. **Sinking-air zone.** Expect it to cross quickly.
+6. **Goal at a different altitude.** Checks that both controllers reach the goal point, not just
+   the right distance.
 
-- T: thrust (N)
-- C_L: lift coefficient (unitless), a stand-in for pitch
+## 5. What we measure
 
-Wind: w = (w_x(p, h), w_h(p, h)), horizontal wind (positive = tailwind) and vertical wind
-(positive = rising air).
-
-Dynamics:
-
-    p'     = V cos(gamma) + w_x
-    h'     = V sin(gamma) + w_h
-    V'     = (T - D) / m - g sin(gamma)
-    gamma' = (L - m g cos(gamma)) / (m V)
-
-    L = 0.5 rho V^2 S C_L
-    D = 0.5 rho V^2 S (C_D0 + K C_L^2)
-
-m: mass, g: gravity, rho: air density, S: wing area, C_D0: drag at zero lift,
-K: induced-drag factor.
-
-Simplification: the V' and gamma' equations ignore how the wind changes along the
-path (wind-gradient terms). That is fine for steady wind zones with smooth edges. If
-time allows, add those terms back.
-
-Discretize with RK4 (4th-order Runge-Kutta) at a fixed step dt.
-
-Plane parameters: take them from the PX4 `advanced_plane` model used in the capstone,
-so numbers carry over. Until then, use a generic small UAV (m about 2 kg, S about 0.5 m^2).
-**TBD: fill in the table in `params/` once checked.**
-
-## 4. Controllers
-
-Both use the same model, horizon N, step dt, and constraints. Only the cost changes.
-
-### 4a. Baseline: tracking MPC
-
-Holds a reference altitude h_ref and airspeed V_ref (the plane's best-range speed in
-still air):
-
-    J = sum_k [ q_h (h_k - h_ref)^2 + q_V (V_k - V_ref)^2 + r_T T_k^2 + r_C dC_L_k^2 ]
-        + terminal cost of the same form
-
-### 4b. Energy MPC
-
-Pays for battery energy, plus a cost of time so the plane still makes progress:
-
-    J = sum_k [ T_k V_k / eta * dt  +  c_t * dt ]  +  p(x_N)
-
-    p(x_N) = (E_ref - E_N) / eta,   E = m g h + 0.5 m V^2
-
-- eta: motor and propeller efficiency (start at 0.5, as on the capstone board)
-- c_t: cost of time in J/s, the knob that trades energy against arrival time
-- p(x_N): charges for any height or speed lost by the end of the horizon, so the plane
-  cannot save energy by diving. Without it, the controller dives and climbs over and over.
-
-All terms are in joules, so each weight has a physical meaning.
-
-Open choice for the team: cost of time c_t vs. a hard progress constraint
-(p_N >= p_0 + d_min). Pick one in week 1.
-
-### 4c. Optional extra: linearized MPC
-
-Linearize the model about steady level flight, solve the energy problem as a QP
-(quadratic program; the energy term needs a quadratic approximation), and compare solve
-time and energy used against the nonlinear version.
-
-## 5. Constraints
-
-| Constraint | Why |
-|---|---|
-| V_stall * 1.2 <= V <= V_max | Stall margin and structural limit |
-| 0 <= T <= T_max | Motor limit; no reverse thrust |
-| C_L_min <= C_L <= C_L_max | Stays in the linear lift range |
-| abs(dC_L) <= rate limit per step | Stands in for pitch dynamics the point mass leaves out |
-| abs(gamma) <= gamma_max | Reasonable climb and dive angles |
-| h >= h_min | Ground clearance |
-
-Soft constraints (slack with a heavy penalty) on h and V, so the problem stays feasible
-in strong wind. Recursive feasibility and the terminal set are discussed in the report,
-with a terminal set chosen around steady level flight.
-
-## 6. Test cases
-
-Route: fly from p = 0 to p = 5 km (TBD) starting at h_ref, V_ref.
-
-1. Still air (sanity check: both controllers should cruise near best-range speed)
-2. Steady headwind
-3. Steady tailwind
-4. Rising-air zone (a smooth bump in w_h over part of the route)
-5. Sinking-air zone
-6. Optional: model mismatch (controller wind is wrong by some amount)
-
-Exact check for case 1: the steady-level-flight energy per meter has a closed form
-from the drag polar, so the simulation should match it.
-
-## 7. What we measure
-
-- Battery energy used over the route (J)
+- Battery energy used to reach the goal (J), and energy per meter (J/m)
 - Flight time (s)
-- Constraint violations (should be zero; report slack use)
+- Whether each controller reaches the goal region and stays within all limits
 - MPC solve time per step (mean and worst case)
-- Plots: altitude, airspeed, thrust over distance, for each controller and wind case
+- Plots over distance: altitude, airspeed, throttle, angle of attack, for each controller and case
 
-Expected behavior (to check against): the energy MPC flies faster into a headwind,
-slower with a tailwind, and slows down or climbs in rising air (speed-to-fly / MacCready
-theory).
+## 6. Stretch goal: unknown wind
 
-## 8. Milestones
+An energy MPC that does not know the wind field: it estimates the current wind (measured ground
+velocity minus air velocity, smoothed with a Kalman filter) and assumes it stays constant over the
+horizon. Compare three versions of the energy MPC: wind known, wind estimated, wind ignored.
+
+## 7. Milestones
 
 | Date | Milestone |
 |---|---|
-| 11/22 | 1-page overview submitted, with each member's learning goals |
-| 11/26 | Model + simulator working, still-air check passes |
-| 12/1 | Baseline MPC working on all wind cases |
-| 12/6 | Energy MPC working, first comparison plots |
-| 12/10 | Optional extras done or dropped; results frozen |
-| 12/15 | Report (3-5 pages) and 5-min video submitted; peer evals done |
+| 11/22 | 1-page overview submitted (done) |
+| 12/3 | Simulator and wind cases working; baseline MPC flies case 1 |
+| 12/7 | Energy MPC working on all cases; first comparison plots |
+| 12/10 | Stretch goal done or dropped; results frozen |
+| 12/15 | Report (3-5 pages), 5-minute video, peer evaluations |
 
-## 9. Roles (to fill in)
+## 8. Roles (to fill in)
 
 | Area | Owner |
 |---|---|
-| Model, parameters, wind field, simulator | |
-| Baseline tracking MPC | |
+| Simulator and wind fields | |
+| Baseline MPC | |
 | Energy MPC | |
-| Linearized QP MPC (optional) | |
+| Wind estimator (stretch) | |
 | Comparisons, plots, metrics | |
-| Report and video editing | |
+| Report and video | |
 
-## 10. Prior work to cite
+## 9. Prior work to cite
 
-- Stastny and Siegwart 2018, NMPC guidance for fixed-wing UAVs
-- Hirst, Reale and Frew 2025, 3D path-following NMPC for fixed-wing small UAS
-- Reinhardt, Gros and Johansen 2023, fixed-wing NMPC on the lowest level
-- Morando et al. 2026, wind-aware optimal trajectory planning for gliding
+- Gryte et al. 2018; Reinhardt, Gryte and Johansen 2022; Coates et al. 2019: Skywalker X8 model
+- Stastny and Siegwart 2018: NMPC guidance for fixed-wing UAVs
+- Hirst, Reale and Frew 2025: path-following NMPC for small fixed-wing UAS
+- Morando et al. 2026: wind-aware trajectory planning for gliding
 - MacCready speed-to-fly theory
-- Course notes (Borrelli, Bemporad, Morari) for MPC formulation and feasibility
+- Course notes (Borrelli, Bemporad, Morari) for MPC formulation

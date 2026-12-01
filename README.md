@@ -2,24 +2,21 @@
 
 ME C231A / EE C220B final project (Fall 2026).
 
-We compare a standard tracking MPC with an MPC that minimizes battery energy, for a 2D
-point-mass fixed-wing plane flying through known headwind, tailwind, and rising/sinking air.
+We compare a standard tracking MPC with an MPC that minimizes battery energy, for a 2D point-mass
+model of the Skywalker X8 flying to a goal point through headwind, tailwind, and rising/sinking air.
 
-**The math (model, energy, MPC problems, numbers): [docs/model_and_mpc.md](docs/model_and_mpc.md).**
-This is the single source for the math; edit it directly.
+- **The math** (model, energy, MPC problems, numbers): [docs/model_and_mpc.md](docs/model_and_mpc.md).
+  This is the single source for the math; edit it directly.
+- **The plan** (test cases, measurements, milestones, roles): [SCOPE.md](SCOPE.md).
 
-See [SCOPE.md](SCOPE.md) for the original scope, test cases, and milestones (some decisions there
-are superseded by the math page: NMPC for both controllers, Skywalker X8, throttle input).
-
-## Planned layout
+## Layout
 
     docs/        the math (model_and_mpc.md)
-    model/       Skywalker X8 point-mass model (x8_params.py), trim and mode checks
-                 (python x8_trim.py, python x8_modes.py)
-    params/      plane parameters and wind fields
-    src/         model, simulator, controllers
-    notebooks/   experiments and plots
-    report/      technical report and figures
+    model/       X8 point-mass model (x8_params.py), cruise check (x8_trim.py),
+                 RK4 step check (x8_modes.py)
+    src/         simulator and controllers (to come)
+    notebooks/   experiments and plots (to come)
+    report/      technical report and figures (to come)
 
 ## Setup
 
@@ -27,7 +24,12 @@ are superseded by the math page: NMPC for both controllers, Skywalker X8, thrott
     .venv\Scripts\activate        (Windows)   or   source .venv/bin/activate
     pip install -r requirements.txt
 
+Check the model:
+
+    cd model
+    python x8_trim.py
+    python x8_modes.py
+
 ## Deadlines
 
-- 11/22: 1-page overview
-- 12/15: report, video, peer evaluations
+- 12/15: report, 5-minute video, peer evaluations
