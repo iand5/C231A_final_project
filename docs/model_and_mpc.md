@@ -6,15 +6,24 @@ Code in [`model/`](../model) uses the same symbols.
 ## Summary (read this first)
 
 **Question.** Can an MPC that minimizes battery energy fly a small electric plane to a goal point
-through wind using less energy than a standard MPC that just holds altitude and speed?
+through wind using less energy than a standard MPC that just holds altitude and speed, even when its
+wind forecast is wrong?
 
 ```mermaid
 flowchart LR
-    W["Wind"] --> MPC["MPC<br/>(baseline or<br/>energy-aware)"]
-    MPC -- "inputs u" ----> SIM["Plane<br/>simulation"]
+    F["Wind forecast"] --> MPC["MPC<br/>(baseline or<br/>energy-aware)"]
+    F --> ACT["Actual wind =<br/>forecast + error"]
+    ERR["Slowly drifting<br/>forecast error"] --> ACT
+    ACT --> SIM["Plane<br/>simulation"]
+    MPC -- "inputs u" ----> SIM
     SIM -- "state s" ----> MPC
     SIM --> CMP["Compare energy,<br/>time, limits"]
 ```
+
+**Wind.** The controller is given a wind **forecast** (a map of wind over position). The wind the plane
+actually flies through is that forecast plus an error that drifts slowly over time, which the
+controller does not know. Re-planning every step from the measured state is what corrects for the
+error.
 
 **The plane** (Skywalker X8, 3.4 kg) is a point moving in a vertical plane. Its state is
 $s = [x,\ z,\ V,\ \gamma]$: horizontal distance $x$, altitude $z$, airspeed $V$, and flight-path angle
@@ -85,10 +94,36 @@ The rest of the page defines every piece. Each section starts with the symbols i
 
 The four equations of motion are the ones in the summary.
 
-**Wind** can be any smooth field that changes along the path and in time:
-$w_x(x, z, t)$ and $w_z(x, z, t)$. When the wind the plane feels changes, the plane's airspeed and
-climb angle change with it; $a_{w,V}$ and $a_{w,\gamma}$ are that effect (along and across the flight
-path). Both are zero for steady, uniform wind. **The detailed wind model is still to be written.**
+**Wind: forecast plus a drifting error**
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $w_f(x, z)$ | wind forecast given to the controller (horizontal and vertical parts) | m/s |
+| $e(t)$ | forecast error: how far the actual wind is from the forecast | m/s |
+| $\sigma$ | typical size of the error | m/s |
+| $\tau$ | how long an error persists before it changes (correlation time) | s |
+| $n_k$ | fresh random draw each step (standard normal) | - |
+
+The actual wind is the forecast plus the error:
+
+```math
+w(x, z, t) = \underbrace{w_f(x, z)}_{\text{forecast (known)}} + \underbrace{e(t)}_{\text{error (unknown)}}
+```
+
+The error drifts slowly: each step it keeps most of its old value and gets a small random kick.
+
+```math
+e_{k+1} = \underbrace{a\, e_k}_{\text{most of the old error}} + \underbrace{\sigma\sqrt{1 - a^2}\; n_k}_{\text{random kick}},
+\qquad a = e^{-\Delta t/\tau}
+```
+
+$\tau$ near 0 gives an error that is new every step (it mostly averages out); a very large $\tau$ gives a
+constant bias. The controller predicts with the forecast $w_f$ only; the simulation flies the plane
+through the actual wind $w$. The forecast's exact form is still to be chosen.
+
+When the wind the plane feels changes (from the error drifting, or from flying into a different part of
+the forecast), its airspeed and climb angle change with it: $a_{w,V}$ and $a_{w,\gamma}$ are that effect
+along and across the flight path. Both are zero for steady, uniform wind.
 
 **Simplifications** (chosen to keep the model small):
 - No pitch dynamics: the angle of attack is set directly, as if the plane's own pitch control were
@@ -312,6 +347,7 @@ results.
 | How sensitive is it to $\eta_{ref}$? | $\eta_{ref}$ sets how much stored height and speed are worth. Too low may make the plane climb for no reason; too high may make it give up altitude to save battery. | Still-air runs with $\eta_{ref}$ from 0.35 to 0.6: altitude should stay level at the right value. Repeat on a wind case and compare total energy. |
 | Is a 10 s window long enough? | The plane only sees about 125 m ahead; wind beyond that only enters through $\lambda$. | Repeat the rising-air case with $N$ = 10, 20, 40 and compare energy and solve time. |
 | Does it reach the goal reliably? | The goal only enters through $\lambda d_N$ and the progress constraint. | Goal above and below the starting altitude; check the final miss distance. |
+| How much forecast error can it handle? | The plan is built on the forecast; the real wind differs by $e(t)$. Savings over the baseline may shrink or vanish as the error grows. | Sweep $\sigma$ (and $\tau$) and plot energy saved versus forecast error, for both controllers. |
 | Does it stay stable? | It is an *economic* MPC (it minimizes a real quantity, not a distance from a reference), so the standard tracking-MPC stability proof does not apply directly. | Watch for oscillating speed or altitude in the still-air and steady-wind cases. |
 
 ### Baseline MPC
@@ -391,9 +427,10 @@ Roughly in order of expected value for this project:
    [`model/x8_trim.py`](../model/x8_trim.py)). It reacts immediately when the wind changes, without the
    lag of the current update. (Precomputing energy-to-goal over a wind map, for example with dynamic
    programming, is ruled out: the wind changes in time and the controller does not know it ahead.)
-2. **Wind it does not know in advance** (our stretch goal). Estimate the current wind in flight and
-   compare three versions: wind known, wind estimated, wind ignored. Later, build up a map of the wind
-   as the plane flies.
+2. **Correct the forecast in flight** (our stretch goal). Estimate the forecast error $e(t)$ from the
+   measured ground velocity minus the air velocity (smoothed with a Kalman filter) and predict with
+   $w_f + \hat e$. Because the error drifts slowly, this is the course's disturbance-estimation idea
+   (zero steady-state tracking). Compare: forecast only, forecast plus estimate, and the true wind.
 3. **Two layers.** A slow planner chooses speed and altitude over the whole route; the MPC follows that
    plan. This is the structure of our capstone.
 4. **Higher-fidelity model.** Add the pitch dynamics back; replace the assumed $\eta_0$ with the
@@ -425,6 +462,7 @@ Roughly in order of expected value for this project:
 | $\gamma_{max}$ | $30^\circ$ |
 | $\Delta u_{max}$ | throttle 0.5 per step, $\alpha$ $10^\circ$ per step |
 | $\Delta d_{min}$, $r_G$ | 25 m per horizon, 20 m |
+| $\sigma$, $\tau$ (forecast error) | 1 m/s horizontal, 0.5 m/s vertical; 30 s (to be swept) |
 | $\Delta t$, $N$ | 0.5 s, 20 |
 
 **Cruise check** (steady level flight in still air, from [`model/x8_trim.py`](../model/x8_trim.py)):
