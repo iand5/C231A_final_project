@@ -385,10 +385,12 @@ large cost) are the planned fix.
 
 Roughly in order of expected value for this project:
 
-1. **Better estimate of the energy to finish.** Replace the single price per meter, $\lambda d_N$, with a
-   precomputed map of energy-to-goal over the wind field (for example dynamic programming on a coarse
-   grid of position and altitude, or Learning MPC, which builds it from repeated flights). The plane
-   could then plan around wind beyond its 10 s window.
+1. **Wind-aware estimate of the energy to finish.** Instead of setting $\lambda$ from recent flying,
+   compute it from the current wind estimate: a precomputed table of the best achievable energy per
+   meter over the ground for a given headwind and vertical wind (from trim calculations like
+   [`model/x8_trim.py`](../model/x8_trim.py)). It reacts immediately when the wind changes, without the
+   lag of the current update. (Precomputing energy-to-goal over a wind map, for example with dynamic
+   programming, is ruled out: the wind changes in time and the controller does not know it ahead.)
 2. **Wind it does not know in advance** (our stretch goal). Estimate the current wind in flight and
    compare three versions: wind known, wind estimated, wind ignored. Later, build up a map of the wind
    as the plane flies.
