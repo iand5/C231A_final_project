@@ -1,7 +1,7 @@
 # Energy-aware MPC for a small fixed-wing UAV in wind
 
 ME C231A / EE C220B final project. This page is the single source for the math; edit it directly.
-Code in [`model/`](../model) uses the same symbols.
+Code in [`energy_mpc/`](../energy_mpc) uses the same symbols.
 
 ## Summary (read this first)
 
@@ -289,7 +289,7 @@ s_{k+1} = s_k + \frac{\Delta t}{6}\Big(\underbrace{\kappa_1}_{\text{start}} + \u
 ```
 
 **Step:** $\Delta t = 0.5$ s, $N = 20$ (10 s, about 125 m at cruise). RK4 is stable for this model up to
-at least 1 s ([`model/x8_modes.py`](../model/x8_modes.py)).
+at least 1 s ([`tools/x8_modes.py`](../tools/x8_modes.py)).
 
 **Why RK4 and not Euler?** Euler's method, $s_{k+1} = s_k + \Delta t\, f(s_k, u_k)$, uses only the slope
 at the start of the step. It is cheaper per step but much less accurate, and for an oscillation it
@@ -499,7 +499,7 @@ Three areas. Within this project we may only do the first part of the first one.
 | $\tau$ (all errors) | 30 s (to be swept) |
 | $\Delta t$, $N$ | 0.5 s, 20 |
 
-**Cruise check** (steady level flight in still air, from [`model/x8_trim.py`](../model/x8_trim.py)):
+**Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
 
 | $V$ [m/s] | $\alpha$ [deg] | $\delta_t$ | $P_b$ [W] | $P_b/V$ [J/m] | |
 |---|---|---|---|---|---|
@@ -515,8 +515,8 @@ Three areas. Within this project we may only do the first part of the first one.
 
 - $\lambda d_N$ plays the role of a terminal cost approximating the cost-to-go (energy for the rest of
   the trip), as in the course's receding-horizon theory.
-- The simulated plane is integrated with a high-accuracy adaptive solver, so the MPC's RK4 model is not
-  an exact copy of it.
+- The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
+  MPC step) and feels the true wind, so the MPC's 0.5 s RK4 forecast model is not an exact copy of it.
 
 </details>
 
