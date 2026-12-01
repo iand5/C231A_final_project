@@ -15,10 +15,10 @@ forecast is wrong?
 |---|---|
 | 2D flight in the vertical plane (forward distance and altitude) | Turning, 3D flight |
 | Point-mass model of the Skywalker X8 (published parameters) | Pitch dynamics, full 6-DOF model, PX4, hardware |
-| Wind forecast given to the controller; actual wind = forecast + slowly drifting error it does not know | Exploiting dynamic soaring |
+| Wind forecast given to the controller; actual wind = forecast scaled by a drifting error, plus a drifting added error, neither known to it | Exploiting dynamic soaring |
 | Two nonlinear MPCs in Python (CasADi + IPOPT) | Linear/robust MPC, learning-based MPC |
 | Flying to a chosen goal point (distance and altitude) | Real-time guarantees on embedded hardware |
-| Stretch: estimating the forecast error in flight | |
+| Stretch: a wind estimator that predicts the wind from measurements, without the wind field | |
 
 ## 3. Plan in one paragraph
 
@@ -26,8 +26,9 @@ Model the X8 as a point mass with throttle and angle of attack as inputs (4 stat
 altitude, airspeed, flight-path angle). Build two NMPCs with the same model and limits: a
 **baseline** that holds cruise altitude and speed, and an **energy-aware** MPC whose cost is battery
 energy used, minus credit for height and speed gained, plus a price per meter still to go to the
-goal. Both plan with a wind forecast; the simulated plane flies through the forecast plus a slowly
-drifting error, and re-planning every step corrects for it. Fly both through the same wind cases and
+goal. Both plan with a wind forecast; the simulated plane flies through a wind that differs from it by
+slowly drifting errors (the forecast wind too strong or too weak, plus wind it missed), and re-planning
+every step corrects for them. Fly both through the same wind cases and
 compare energy, time and limits. Details and numbers:
 [docs/model_and_mpc.md](docs/model_and_mpc.md).
 
@@ -44,8 +45,8 @@ every case. Cases 1-6 first use a perfect forecast (no error), then repeat with 
 5. **Sinking-air zone.** Expect it to cross quickly.
 6. **Goal at a different altitude.** Checks that both controllers reach the goal point, not just
    the right distance.
-7. **Forecast error sweep.** Repeat the wind cases with increasing error size $\sigma$ (and a few
-   correlation times $\tau$), several random seeds each. This gives the headline plot: energy saved
+7. **Forecast error sweep.** Repeat the wind cases with increasing error sizes (scale error and added
+   error, separately and together, and a few correlation times $\tau$), several random seeds each. This gives the headline plot: energy saved
    versus forecast error.
 
 ## 5. What we measure
@@ -57,12 +58,14 @@ every case. Cases 1-6 first use a perfect forecast (no error), then repeat with 
 - Energy saved by the energy MPC over the baseline, versus forecast error size
 - Plots over distance: altitude, airspeed, throttle, angle of attack, for each controller and case
 
-## 6. Stretch goal: correct the forecast in flight
+## 6. Stretch goal: wind estimator
 
-Estimate the forecast error from the measured ground velocity minus the air velocity (smoothed with a
-Kalman filter) and predict with forecast + estimated error. Because the error drifts slowly, this is
-the course's disturbance-estimation idea. Compare three versions of the energy MPC: forecast only,
-forecast plus estimate, and the true wind (best possible).
+Give the energy MPC no knowledge of the wind field. Measure the wind as the ground velocity minus the
+air velocity, filter out the noise (for example with a Kalman filter), track how the wind is changing,
+and predict it over the horizon. This is the course's disturbance-estimation idea. Compare three
+versions of the energy MPC: true wind (best possible), estimated wind, and no wind. Further
+improvements (terrain-aware wind, two layers, a 6-DOF model) are listed in
+[docs/model_and_mpc.md](docs/model_and_mpc.md#6-possible-improvements-after-the-current-design-is-tested).
 
 ## 7. Milestones
 
