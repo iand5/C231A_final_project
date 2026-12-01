@@ -2,7 +2,7 @@
 Test cases 1-6 from SCOPE.md (case 7 is the forecast-error sweep over these). Each case is a forecast
 wind field plus a start state and a goal point. Add your own with a new function and an entry in CASES.
 
-Initial wind sizes are "strong" for the X8: horizontal up to about 8 m/s (cruise is 12.35 m/s),
+Initial wind sizes are "strong" for the X8: headwind 6 m/s, tailwind 8 m/s (cruise is 12.35 m/s),
 vertical bumps up to about 3 m/s. Route: 1500 m at 100 m altitude (to be confirmed).
 """
 from dataclasses import dataclass, field as dc_field
@@ -29,7 +29,7 @@ def still_air():
     return Case("still_air", "1. No wind. Energy MPC should settle near 12.35 m/s.", WindField())
 
 
-def headwind(speed=8.0):
+def headwind(speed=6.0):
     return Case("headwind", f"2. Steady {speed:g} m/s headwind.", WindField(Uniform(wx=-speed)))
 
 

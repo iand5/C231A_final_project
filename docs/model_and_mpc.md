@@ -147,8 +147,9 @@ wind $w$.
 | Custom | any smooth formula, written with the shared math functions so it runs in both the simulator and the controller |
 
 Every piece must be smooth (no kinks, if-statements or table lookups), because the solver follows
-derivatives along the predicted path. Initial strength is strong for the X8: horizontal wind up to about
-8 m/s (cruise is 12.4 m/s) and vertical bumps up to about 3 m/s. Rising air above 0.83 m/s, the X8's
+derivatives along the predicted path. Initial strength is strong for the X8: headwind up to 6 m/s, tailwind
+up to about 8 m/s (cruise is 12.4 m/s) and vertical bumps up to about 3 m/s. The headwind is kept at 6 m/s
+so that, with 2σ forecast errors, it stays below the 10.6 m/s minimum airspeed. Rising air above 0.83 m/s, the X8's
 slowest glide sink rate, lets it climb with the motor off.
 
 When the wind the plane feels changes, its airspeed and climb angle change with it: $a_{w,V}$ and
@@ -493,7 +494,7 @@ Three areas. Within this project we may only do the first part of the first one.
 | $\gamma_{max}$ | $30^\circ$ |
 | $\Delta u_{max}$ | throttle 0.5 per step, $\alpha$ $10^\circ$ per step |
 | $\Delta d_{min}$, $r_G$ | 25 m per horizon, 20 m |
-| Forecast strength | horizontal up to about 8 m/s, vertical up to about 3 m/s |
+| Forecast strength | headwind 6 m/s, tailwind up to about 8 m/s, vertical up to about 3 m/s |
 | $\sigma_q$ for scale errors $\varepsilon_x,\ \varepsilon_z$ | 0.2 (20%) each (to be swept) |
 | $\sigma_q$ for added errors $e_x,\ e_z$ | 0.5 m/s horizontal, 0.3 m/s vertical (to be swept) |
 | $\tau$ (all errors) | 30 s (to be swept) |

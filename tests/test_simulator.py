@@ -25,7 +25,7 @@ def test_uniform_headwind_only_changes_ground_speed():
     case = cases.get("headwind")
     log = Simulator(case.forecast).run(hold, S0, case.goal, t_end=30.0)
     assert np.ptp(log.s[:, 2]) < 1e-8
-    assert (log.s[-1, 0] - log.s[0, 0]) / 30.0 == pytest.approx(P.V_C - 8.0)
+    assert (log.s[-1, 0] - log.s[0, 0]) / 30.0 == pytest.approx(P.V_C - 6.0)
 
 
 def test_reaches_goal_in_still_air():
