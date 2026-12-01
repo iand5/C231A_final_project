@@ -14,7 +14,7 @@ are superseded by the math page: NMPC for both controllers, Skywalker X8, thrott
 ## Planned layout
 
     docs/        the math (model_and_mpc.md)
-    model/       Skywalker X8 parameters and model (x8_params.py), trim and mode checks
+    model/       Skywalker X8 point-mass model (x8_params.py), trim and mode checks
                  (python x8_trim.py, python x8_modes.py)
     params/      plane parameters and wind fields
     src/         model, simulator, controllers
