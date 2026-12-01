@@ -118,7 +118,7 @@ path). Both are zero for steady, uniform wind. **The detailed wind model is stil
 **Lift and drag**
 
 ```math
-L = \underbrace{\bar q}_{\text{air pressure}} \times \underbrace{S}_{\text{wing area}} \times \underbrace{C_L}_{\text{lift coefficient}},
+L = \underbrace{\bar q}_{\text{pressure}}\,\underbrace{S}_{\text{area}}\,\underbrace{C_L}_{\text{coeff.}},
 \qquad
 D = \bar q\, S\, C_D,
 \qquad
@@ -137,10 +137,10 @@ C_D = \underbrace{C_{D0}}_{\text{friction, shape}} + \underbrace{C_{D\alpha}\,\a
 
 Lift grows with $\alpha$; drag grows faster. That trade-off is why a best cruise speed exists.
 
-**Thrust** (a product of two factors)
+**Thrust** (air mass per second, times the speed added to it)
 
 ```math
-T = \underbrace{\rho\, S_p\, \eta_p\, V_d}_{\text{air mass per second}} \times \underbrace{(V_d - V)}_{\text{speed added to the air}}
+T = \underbrace{\rho\, S_p\, \eta_p\, V_d}_{\text{air mass/s}}\underbrace{(V_d - V)}_{\text{speed added}}
 ```
 
 ```math
@@ -225,6 +225,13 @@ s_{k+1} = s_k + \frac{\Delta t}{6}\Big(\underbrace{\kappa_1}_{\text{start}} + \u
 **Step:** $\Delta t = 0.5$ s, $N = 20$ (10 s, about 125 m at cruise). RK4 is stable for this model up to
 at least 1 s ([`model/x8_modes.py`](../model/x8_modes.py)).
 
+**Why RK4 and not Euler?** Euler's method, $s_{k+1} = s_k + \Delta t\, f(s_k, u_k)$, uses only the slope
+at the start of the step. It is cheaper per step but much less accurate, and for an oscillation it
+adds energy every step. The plane's slow speed-height oscillation (the phugoid) would grow by about
+10% per 0.5 s step with Euler, which is fake energy in a project about energy. Fixing that would need a
+much smaller step and many more steps per horizon. RK4 costs four slope evaluations per step but
+stays accurate at 0.5 s, and it is what our capstone's NMPC uses.
+
 ---
 
 ## 5. The two controllers
@@ -270,7 +277,7 @@ J_E = \underbrace{E_{used}}_{\text{battery spent in window}}
 **Battery energy used** over the window:
 
 ```math
-E_{used} = \sum_{k=0}^{N-1} \underbrace{P_b(V_k, \delta_{t,k})}_{\text{battery power at step } k}\quad\times\quad\underbrace{\Delta t}_{\text{step length}}
+E_{used} = \sum_{k=0}^{N-1} \underbrace{P_b(V_k, \delta_{t,k})}_{\text{power at step } k}\,\underbrace{\Delta t}_{\text{step}}
 ```
 
 **Credit for stored energy** (stops the plane from "saving" battery by diving):
@@ -294,18 +301,18 @@ d_N = \sqrt{\underbrace{(x_N - x_G)^2}_{\text{horizontal gap}} + \underbrace{(z_
 
 It starts at the still-air best range, 5.1 J/m.
 
-**Shortcomings and challenges**
-- **$\lambda$ is only an estimate** of the energy for the rest of the trip, based on recent flying, not
-  on the wind ahead. Too low and the plane sees little reason to make progress (a minimum-progress
-  constraint guards against stalling); too high and it rushes. In a sudden headwind it lags behind for
-  a few solves.
-- **$\eta_{ref}$ sets how much stored height and speed are worth.** Too low and the plane climbs for no
-  reason; too high and it gives up altitude to save battery. We use the marginal propulsion efficiency
-  at cruise, 0.45, and should test how sensitive the results are to it.
-- **Short window:** it only sees about 10 s (125 m) ahead, so wind beyond that only enters through
-  $\lambda$.
-- It is an *economic* MPC (it minimizes a real quantity, not a distance from a reference), so the
-  standard tracking-MPC stability proof does not apply directly.
+**Open questions to test**
+
+These are the parts of the design we expect could cause trouble. Each needs a test before we trust the
+results.
+
+| Question | Why it might matter | How we will test it |
+|---|---|---|
+| Does the $\lambda$ update work? | $\lambda$ estimates the energy for the rest of the trip from recent flying, not from the wind ahead. Too low and the plane may barely make progress; too high and it may rush. It may lag for a few solves after a sudden headwind. | Run the headwind and wind-change cases; plot $\lambda$ over time; compare against a fixed $\lambda$; check how often the minimum-progress constraint is active. |
+| How sensitive is it to $\eta_{ref}$? | $\eta_{ref}$ sets how much stored height and speed are worth. Too low may make the plane climb for no reason; too high may make it give up altitude to save battery. | Still-air runs with $\eta_{ref}$ from 0.35 to 0.6: altitude should stay level at the right value. Repeat on a wind case and compare total energy. |
+| Is a 10 s window long enough? | The plane only sees about 125 m ahead; wind beyond that only enters through $\lambda$. | Repeat the rising-air case with $N$ = 10, 20, 40 and compare energy and solve time. |
+| Does it reach the goal reliably? | The goal only enters through $\lambda d_N$ and the progress constraint. | Goal above and below the starting altitude; check the final miss distance. |
+| Does it stay stable? | It is an *economic* MPC (it minimizes a real quantity, not a distance from a reference), so the standard tracking-MPC stability proof does not apply directly. | Watch for oscillating speed or altitude in the still-air and steady-wind cases. |
 
 ### Baseline MPC
 
@@ -332,7 +339,29 @@ regulator) on the model linearized at cruise.
 
 ```math
 J_{smooth} = \sum_{k=0}^{N-1} \Delta u_k^\top R\,\Delta u_k
+= \sum_{k=0}^{N-1} \Big( \underbrace{r_t\,(\delta_{t,k} - \delta_{t,k-1})^2}_{\text{throttle change}}
++ \underbrace{r_\alpha\,(\alpha_k - \alpha_{k-1})^2}_{\text{angle-of-attack change}} \Big)
 ```
+
+$R = \mathrm{diag}(r_t, r_\alpha)$ holds one weight per input. The first change, $\Delta u_0$, is measured
+from the input applied at the last time step, so the new plan starts smoothly from what the plane is
+doing now.
+
+Why it is needed:
+- **Without it the energy MPC tends to "bang" the throttle.** Battery power is close to linear in
+  throttle over short stretches, and an optimizer minimizing something nearly linear pushes inputs to
+  their limits: full throttle, then off, then full again. That wears the motor, is unrealistic, and
+  violates the instant-response assumption.
+- **It respects the missing pitch dynamics.** The model lets $\alpha$ change instantly; penalizing
+  changes (on top of the hard rate limit) keeps the plan within what the real plane's pitch control can
+  follow.
+- **It helps the solver.** The squared terms make the problem better conditioned, so IPOPT converges
+  faster and more reliably.
+
+**Tuning.** In the energy MPC every other term is in joules, so $r_t$ and $r_\alpha$ are "joules of
+penalty per unit of change squared". Start small, so smoothing never outweighs real energy savings, and
+raise them only until the inputs stop chattering. The baseline uses the same $R$, so differences between
+the two controllers come from the energy cost, not from smoothing.
 
 **Constraints** (hard; state limits apply from step 1, since step 0 is the measured state)
 
