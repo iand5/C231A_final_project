@@ -381,6 +381,29 @@ large cost) are the planned fix.
 
 ---
 
+## 6. Possible improvements (after the current design is tested)
+
+Roughly in order of expected value for this project:
+
+1. **Better estimate of the energy to finish.** Replace the single price per meter, $\lambda d_N$, with a
+   precomputed map of energy-to-goal over the wind field (for example dynamic programming on a coarse
+   grid of position and altitude, or Learning MPC, which builds it from repeated flights). The plane
+   could then plan around wind beyond its 10 s window.
+2. **Wind it does not know in advance** (our stretch goal). Estimate the current wind in flight and
+   compare three versions: wind known, wind estimated, wind ignored. Later, build up a map of the wind
+   as the plane flies.
+3. **Two layers.** A slow planner chooses speed and altitude over the whole route; the MPC follows that
+   plan. This is the structure of our capstone.
+4. **Higher-fidelity model.** Add the pitch dynamics back; replace the assumed $\eta_0$ with the
+   electrical motor and battery model of Coates et al. (2019); include battery voltage dropping as it
+   drains.
+5. **Robustness.** Slack variables on the limits, and robust or stochastic MPC for errors in the wind
+   forecast.
+6. **Speed.** Warm starts and real-time-iteration solvers (for example acados), toward running on the
+   plane's own computer.
+
+---
+
 <details>
 <summary><b>Numbers (Skywalker X8 and initial limits)</b></summary>
 
