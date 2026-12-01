@@ -5,12 +5,12 @@ dt is stable for it.
 RK4 applied to dx/dt = lambda x multiplies x by R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24 each step,
 with z = lambda*dt. The step is stable for that mode when |R(z)| <= 1.
 
-Run:  python x8_modes.py
+Run:  python tools/x8_modes.py
 """
 import numpy as np
 
-import x8_params as X
-from x8_trim import trim
+from energy_mpc.model import trim
+from energy_mpc.model.dynamics import f_np
 
 
 def linearize(V):
@@ -22,7 +22,7 @@ def linearize(V):
     for j, i in enumerate(idx):
         e = np.zeros(4)
         e[i] = 1e-6
-        A[:, j] = ((X.f(x0 + e, u0) - X.f(x0 - e, u0)) / 2e-6)[idx]
+        A[:, j] = ((f_np(x0 + e, u0) - f_np(x0 - e, u0)) / 2e-6)[idx]
     return A
 
 
@@ -31,7 +31,7 @@ def rk4_gain(z):
 
 
 def main():
-    for V in [13.6, 18.0, 25.0]:
+    for V in [12.35, 18.0, 25.0]:
         lam = np.linalg.eigvals(linearize(V))
         l = lam[0]
         print(f"\nV = {V} m/s: phugoid lambda = {l.real:.3f} +/- {abs(l.imag):.3f}j, "

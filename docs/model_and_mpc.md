@@ -1,7 +1,7 @@
 # Energy-aware MPC for a small fixed-wing UAV in wind
 
 ME C231A / EE C220B final project. This page is the single source for the math; edit it directly.
-Code in [`model/`](../model) uses the same symbols.
+Code in [`energy_mpc/`](../energy_mpc) uses the same symbols.
 
 ## Summary (read this first)
 
@@ -147,8 +147,9 @@ wind $w$.
 | Custom | any smooth formula, written with the shared math functions so it runs in both the simulator and the controller |
 
 Every piece must be smooth (no kinks, if-statements or table lookups), because the solver follows
-derivatives along the predicted path. Initial strength is strong for the X8: horizontal wind up to about
-8 m/s (cruise is 12.4 m/s) and vertical bumps up to about 3 m/s. Rising air above 0.83 m/s, the X8's
+derivatives along the predicted path. Initial strength is strong for the X8: headwind up to 6 m/s, tailwind
+up to about 8 m/s (cruise is 12.4 m/s) and vertical bumps up to about 3 m/s. The headwind is kept at 6 m/s
+so that, with 2σ forecast errors, it stays below the 10.6 m/s minimum airspeed. Rising air above 0.83 m/s, the X8's
 slowest glide sink rate, lets it climb with the motor off.
 
 When the wind the plane feels changes, its airspeed and climb angle change with it: $a_{w,V}$ and
@@ -289,7 +290,7 @@ s_{k+1} = s_k + \frac{\Delta t}{6}\Big(\underbrace{\kappa_1}_{\text{start}} + \u
 ```
 
 **Step:** $\Delta t = 0.5$ s, $N = 20$ (10 s, about 125 m at cruise). RK4 is stable for this model up to
-at least 1 s ([`model/x8_modes.py`](../model/x8_modes.py)).
+at least 1 s ([`tools/x8_modes.py`](../tools/x8_modes.py)).
 
 **Why RK4 and not Euler?** Euler's method, $s_{k+1} = s_k + \Delta t\, f(s_k, u_k)$, uses only the slope
 at the start of the step. It is cheaper per step but much less accurate, and for an oscillation it
@@ -493,13 +494,13 @@ Three areas. Within this project we may only do the first part of the first one.
 | $\gamma_{max}$ | $30^\circ$ |
 | $\Delta u_{max}$ | throttle 0.5 per step, $\alpha$ $10^\circ$ per step |
 | $\Delta d_{min}$, $r_G$ | 25 m per horizon, 20 m |
-| Forecast strength | horizontal up to about 8 m/s, vertical up to about 3 m/s |
+| Forecast strength | headwind 6 m/s, tailwind up to about 8 m/s, vertical up to about 3 m/s |
 | $\sigma_q$ for scale errors $\varepsilon_x,\ \varepsilon_z$ | 0.2 (20%) each (to be swept) |
 | $\sigma_q$ for added errors $e_x,\ e_z$ | 0.5 m/s horizontal, 0.3 m/s vertical (to be swept) |
 | $\tau$ (all errors) | 30 s (to be swept) |
 | $\Delta t$, $N$ | 0.5 s, 20 |
 
-**Cruise check** (steady level flight in still air, from [`model/x8_trim.py`](../model/x8_trim.py)):
+**Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
 
 | $V$ [m/s] | $\alpha$ [deg] | $\delta_t$ | $P_b$ [W] | $P_b/V$ [J/m] | |
 |---|---|---|---|---|---|
@@ -515,8 +516,8 @@ Three areas. Within this project we may only do the first part of the first one.
 
 - $\lambda d_N$ plays the role of a terminal cost approximating the cost-to-go (energy for the rest of
   the trip), as in the course's receding-horizon theory.
-- The simulated plane is integrated with a high-accuracy adaptive solver, so the MPC's RK4 model is not
-  an exact copy of it.
+- The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
+  MPC step) and feels the true wind, so the MPC's 0.5 s RK4 forecast model is not an exact copy of it.
 
 </details>
 

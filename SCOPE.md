@@ -38,7 +38,7 @@ Route: start at the goal altitude and cruise speed; goal point about 1-2 km ahea
 every case. Cases 1-6 first use a perfect forecast (no error), then repeat with forecast error.
 
 1. **Still air.** Sanity check: the energy MPC should settle near the best-range speed,
-   12.4 m/s (5.1 J/m), from [`model/x8_trim.py`](model/x8_trim.py).
+   12.4 m/s (5.1 J/m), from [`tools/x8_trim.py`](tools/x8_trim.py).
 2. **Steady headwind.** Expect the energy MPC to fly faster.
 3. **Steady tailwind.** Expect it to fly slower.
 4. **Rising-air zone** (a smooth bump in vertical wind). Expect less throttle and some climbing.
