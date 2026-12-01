@@ -14,9 +14,9 @@ using less energy than a standard MPC that just holds altitude and speed?
 |---|---|
 | 2D flight in the vertical plane (forward distance and altitude) | Turning, 3D flight |
 | Point-mass model of the Skywalker X8 (published parameters) | Pitch dynamics, full 6-DOF model, PX4, hardware |
-| Known, steady wind field given to the controller | Wind that changes in time; dynamic soaring |
+| Known wind field given to the controller (may vary along the path and in time) | Exploiting dynamic soaring |
 | Two nonlinear MPCs in Python (CasADi + IPOPT) | Linear/robust MPC, learning-based MPC |
-| Flying to a chosen goal point (position and altitude) | Real-time guarantees on embedded hardware |
+| Flying to a chosen goal point (distance and altitude) | Real-time guarantees on embedded hardware |
 | Stretch: estimating the wind in flight | |
 
 ## 3. Plan in one paragraph
