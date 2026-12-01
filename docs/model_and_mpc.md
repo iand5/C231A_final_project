@@ -11,8 +11,8 @@ through wind using less energy than a standard MPC that just holds altitude and 
 ```mermaid
 flowchart LR
     W["Wind"] --> MPC["MPC<br/>(baseline or<br/>energy-aware)"]
-    MPC -- "inputs u" --> SIM["Plane<br/>simulation"]
-    SIM -- "state s" --> MPC
+    MPC -- "inputs u" ----> SIM["Plane<br/>simulation"]
+    SIM -- "state s" ----> MPC
     SIM --> CMP["Compare energy,<br/>time, limits"]
 ```
 
@@ -33,14 +33,14 @@ Speed and climb angle change with thrust $T$, drag $D$, lift $L$, gravity, and c
 
 ```math
 \dot V = \underbrace{\frac{T\cos\alpha - D}{m}}_{\text{thrust vs. drag}}
-\;\underbrace{-\,g\sin\gamma}_{\text{climbing slows}}
-\;\underbrace{-\,a_{w,V}}_{\text{wind changing}}
+\qquad\underbrace{-\,g\sin\gamma}_{\text{climbing slows}}
+\qquad\underbrace{-\,a_{w,V}}_{\text{wind changing}}
 ```
 
 ```math
 \dot\gamma = \underbrace{\frac{T\sin\alpha + L}{mV}}_{\text{lift bends path up}}
-\;\underbrace{-\,\frac{g\cos\gamma}{V}}_{\text{gravity bends it down}}
-\;\underbrace{-\,\frac{a_{w,\gamma}}{V}}_{\text{wind changing}}
+\qquad\underbrace{-\,\frac{g\cos\gamma}{V}}_{\text{gravity bends it down}}
+\qquad\underbrace{-\,\frac{a_{w,\gamma}}{V}}_{\text{wind changing}}
 ```
 
 **The energy-aware controller** tries to minimize the energy used for the **whole trip** to the goal.
@@ -270,7 +270,7 @@ J_E = \underbrace{E_{used}}_{\text{battery spent in window}}
 **Battery energy used** over the window:
 
 ```math
-E_{used} = \sum_{k=0}^{N-1} \underbrace{P_b(V_k, \delta_{t,k})}_{\text{battery power at step } k}\,\underbrace{\Delta t}_{\text{step length}}
+E_{used} = \sum_{k=0}^{N-1} \underbrace{P_b(V_k, \delta_{t,k})}_{\text{battery power at step } k}\quad\times\quad\underbrace{\Delta t}_{\text{step length}}
 ```
 
 **Credit for stored energy** (stops the plane from "saving" battery by diving):
