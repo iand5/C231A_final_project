@@ -1,14 +1,20 @@
 """
-Baseline MPC (docs/model_and_mpc.md, "Baseline MPC"): track level flight at the goal altitude and the
-best-range airspeed for the forecast wind, and ignore the battery.
+Baseline MPCs (docs/model_and_mpc.md, "Baseline MPCs"): track level flight at the goal altitude and an
+airspeed reference, and ignore the battery. Three versions differ only in the speed reference:
+
+    Baseline_zero_wind_optimized      the still-air best-range speed V_C, whatever the wind (a simple
+                                      autopilot)
+    Baseline_wind_optimized           the best-range speed for the wind MEASURED at the plane, averaged
+                                      over the last few control samples (long enough to smooth noise,
+                                      short enough to follow a change in the wind), held constant over
+                                      the horizon; no forecast
+    Baseline_forecast_wind_optimized  the best-range speed for the FORECAST wind along the predicted
+                                      path (not in the default runs)
 
     J_T = sum_{k=1}^{N-1} e_k' Q e_k  +  e_N' P e_N  +  J_smooth,     e_k = [z_k - z_G, V_k - V_ref,k, gamma_k]
 
-The speed reference is the "speed to fly" for the forecast wind along the predicted path
-(energy_mpc.model.speed_to_fly): faster into a headwind or sinking air, slower in a tailwind or
-rising air. This is what a competent pilot or autopilot would do, so the baseline is a fair
-opponent: the energy MPC must win by things tracking cannot do (using rising air, trading speed for
-height, planning ahead), not by knowing to fly faster into a headwind.
+The wind-aware references use the "speed to fly" (energy_mpc.model.speed_to_fly): faster into a
+headwind or sinking air, slower in a tailwind or rising air, as a competent pilot would fly.
 
 P is the LQR (linear quadratic regulator) cost-to-go for [z, V, gamma] on the still-air model
 linearized at cruise. x has no weight, so the plane moves forward freely.
@@ -44,16 +50,32 @@ def lqr_terminal_weight(Q=Q_TRACK, R=R_SMOOTH, dt=P.DT):
     return solve_discrete_are(A[np.ix_(idx, idx)], B[idx, :], Q, np.diag(R))
 
 
+# Measured wind is averaged over this many control samples (10 x 0.5 s = 5 s).
+WIND_WINDOW = 10
+SPEED_REFS = ("still_air", "measured", "forecast")
+
+
 class BaselineMPC(MPCBase):
     name = "baseline"
 
-    def __init__(self, forecast, goal, u_prev, Q=Q_TRACK, wind_speed_ref=True, **kw):
-        """wind_speed_ref=False tracks the still-air cruise speed V_C everywhere (the naive version)."""
+    def __init__(self, forecast, goal, u_prev, Q=Q_TRACK, speed_ref="measured", window=WIND_WINDOW, **kw):
+        """speed_ref: 'still_air' (V_C everywhere), 'measured' (speed to fly for the average of the
+        last `window` wind measurements) or 'forecast' (speed to fly for the forecast wind along the
+        predicted path)."""
+        if speed_ref not in SPEED_REFS:
+            raise ValueError(f"speed_ref must be one of {SPEED_REFS}")
         self.Q = np.asarray(Q, float)
         self.P_term = lqr_terminal_weight(self.Q, kw.get("R", R_SMOOTH), kw.get("dt", P.DT))
-        self.wind_speed_ref = wind_speed_ref
+        self.speed_ref, self.window = speed_ref, int(window)
+        self._w_meas = []
         super().__init__(forecast, goal, u_prev, **kw)
         self._wind_map = forecast.function().map(self.N + 1)
+
+    def measure(self, t, s, w):
+        """Wind measured at the plane (ground velocity minus air velocity), called by the simulator
+        just before each control step."""
+        self._w_meas.append(np.asarray(w, float))
+        del self._w_meas[:-self.window]
 
     def _cost(self):
         self.p_vref = self.opti.parameter(1, self.N + 1)
@@ -65,10 +87,14 @@ class BaselineMPC(MPCBase):
         return J + ca.bilin(self.P_term, E[:, self.N], E[:, self.N])
 
     def speed_reference(self, S_guess):
-        """Best-range airspeed for the forecast wind at each predicted position."""
-        if not self.wind_speed_ref:
+        """Airspeed reference at each step of the horizon."""
+        if self.speed_ref == "still_air":
             return np.full(self.N + 1, P.V_C)
-        w = np.array(self._wind_map(S_guess[0:1, :], S_guess[1:2, :])[0])
+        if self.speed_ref == "measured":
+            wx, wz = np.mean(self._w_meas, axis=0) if self._w_meas else (0.0, 0.0)
+            w = np.array([np.full(self.N + 1, wx), np.full(self.N + 1, wz)])
+        else:
+            w = np.array(self._wind_map(S_guess[0:1, :], S_guess[1:2, :])[0])
         return np.maximum(best_speed(w[0], w[1]), P.V_MIN + V_REF_MARGIN)
 
     def _before_solve(self, t, s):
@@ -78,3 +104,27 @@ class BaselineMPC(MPCBase):
 
     def _after_solve(self, sol, row):
         row["V_ref"] = float(self._vref[0])
+
+
+class BaselineZeroWindOptimized(BaselineMPC):
+    """Holds the still-air best-range speed V_C and the goal altitude, ignoring the wind."""
+    name = "Baseline_zero_wind_optimized"
+
+    def __init__(self, forecast, goal, u_prev, **kw):
+        super().__init__(forecast, goal, u_prev, speed_ref="still_air", **kw)
+
+
+class BaselineWindOptimized(BaselineMPC):
+    """Flies the speed to fly for the wind measured over the last few samples (no forecast)."""
+    name = "Baseline_wind_optimized"
+
+    def __init__(self, forecast, goal, u_prev, **kw):
+        super().__init__(forecast, goal, u_prev, speed_ref="measured", **kw)
+
+
+class BaselineForecastWindOptimized(BaselineMPC):
+    """Flies the speed to fly for the forecast wind along the predicted path."""
+    name = "Baseline_forecast_wind_optimized"
+
+    def __init__(self, forecast, goal, u_prev, **kw):
+        super().__init__(forecast, goal, u_prev, speed_ref="forecast", **kw)

@@ -71,10 +71,12 @@ J_E = \underbrace{E_{used}}_{\text{battery spent in window}}
 The estimate is its weak point: the price per remaining meter $\lambda$ and the exchange rate
 $\eta_{ref}$ inside $E_{credit}$ both have to be chosen ([Section 5](#5-the-two-controllers)).
 
-**What to expect.** In still air the cheapest speed is about **12.4 m/s (5.1 J per meter)**. The
-baseline already flies the best speed for the forecast wind (faster into a headwind or through sinking
-air), so it is a fair opponent: the energy MPC can only win by things tracking cannot do, such as
-keeping height gained in rising air, trading speed for height, and planning ahead. Flights are scored
+**What to expect.** In still air the cheapest speed is about **12.4 m/s (5.1 J per meter)**. There are
+two baselines. The **zero-wind-optimized baseline** always flies that still-air speed, like a simple autopilot.
+The **wind-optimized baseline** flies the best speed for the wind it has measured over the last few
+seconds (faster into a headwind or through sinking air), so it is a fair opponent: against it the
+energy MPC can only win by things tracking cannot do, such as keeping height gained in rising air,
+trading speed for height, and planning ahead with the forecast. Flights are scored
 by their **fair energy**: battery energy corrected for height and speed gained or lost
 ([Metrics](#metrics-how-a-flight-is-scored)).
 
@@ -316,7 +318,8 @@ stays accurate at 0.5 s, and it is what our capstone's NMPC uses.
 | $\lambda$ | estimated energy per remaining meter | J/m |
 | $\eta_{ref}$ | exchange rate: battery joules per joule of stored energy | - |
 | $E_0,\ E_N$ | mechanical energy now and at the end of the horizon | J |
-| $V_{ref,k}$ | baseline's speed reference at step $k$ (best speed for the forecast wind) | m/s |
+| $V_{ref,k}$ | baseline's speed reference at step $k$ ($V_c$, or the best speed for the measured wind) | m/s |
+| $\bar w$, $n$ | measured wind averaged over the last $n$ control steps; $n = 10$ | m/s, - |
 | $Q,\ R,\ P$ | weights on tracking error, input changes, final error | |
 | $\Delta u_k = u_k - u_{k-1}$ | change in input from one step to the next | |
 
@@ -392,10 +395,20 @@ results.
 | How much forecast error can it handle? | The plan is built on the forecast; the real wind differs by the scale errors $\varepsilon$ and added errors $e$. Savings over the baseline may shrink or vanish as the errors grow. | Sweep the error sizes $\sigma_q$ (and $\tau$), scale and added errors separately, and plot energy saved versus forecast error, for both controllers. |
 | Does it stay stable? | It is an *economic* MPC (it minimizes a real quantity, not a distance from a reference), so the standard tracking-MPC stability proof does not apply directly. | Watch for oscillating speed or altitude in the still-air and steady-wind cases. |
 
-### Baseline MPC
+### Baseline MPCs
 
-Holds level flight at the goal altitude and flies the **best-range speed for the forecast wind**, and
-ignores the battery:
+Both baselines hold level flight at the goal altitude, track an airspeed reference $V_{ref}$, and ignore
+the battery. They differ only in $V_{ref}$:
+
+| Baseline | Speed reference $V_{ref}$ | Uses the forecast? |
+|---|---|---|
+| **Zero-wind optimized** (`Baseline_zero_wind_optimized`) | still-air best-range speed $V_c$ = 12.35 m/s, whatever the wind | no |
+| **Wind optimized** (`Baseline_wind_optimized`) | best speed for the measured wind, averaged over the last 5 s | no |
+
+The code also keeps a third version, `Baseline_forecast_wind_optimized`, which uses the best speed for the forecast
+wind along the predicted path. It is not part of the standard runs.
+
+Cost:
 
 ```math
 J_T = \underbrace{J_{track}}_{\text{stay near the reference}} + \underbrace{J_{terminal}}_{\text{end near it}} + \underbrace{J_{smooth}}_{\text{smooth inputs}}
@@ -413,10 +426,20 @@ $Q$ puts no weight on $x$, so the plane
 moves forward freely. $P$ comes from LQR (linear quadratic regulator) on the model linearized at
 still-air cruise.
 
-**Speed reference ("speed to fly").** A pilot flies faster into a headwind or through sinking air and
-slower in a tailwind or rising air. The baseline does the same: $V_{ref,k}$ is the airspeed that
-minimizes battery energy per meter of ground while holding altitude, for the forecast wind at the
-$k$-th predicted position (from the last plan):
+**Speed to fly (wind-optimized baseline).** A pilot flies faster into a headwind or through sinking air
+and slower in a tailwind or rising air. The wind-optimized baseline does the same. Every 0.5 s it reads
+the wind at the plane, as an autopilot does from GPS ground velocity minus air velocity, and averages
+the last $n$ readings:
+
+```math
+\bar w = \frac{1}{n} \sum_{j=0}^{n-1} \underbrace{w(t - j\Delta t)}_{\text{wind measured } j \text{ steps ago}},
+\qquad n = 10 \ (5\ \text{s})
+```
+
+The window is long enough to smooth out noise but short enough to follow a change in the wind within a
+few seconds. The simulator has no sensor noise yet, so for now the average only adds a short delay.
+$V_{ref}$ is the airspeed that minimizes battery energy per meter of ground while holding altitude in
+the wind $\bar w$, and is held constant over the horizon:
 
 ```math
 V_{ref}(w_x, w_z) = \arg\min_V \frac{\overbrace{P_b\big(V,\ \delta_t(V, \gamma_a)\big)}^{\text{power to hold altitude}}}{\underbrace{V\cos\gamma_a + w_x}_{\text{ground speed}}},
@@ -426,9 +449,8 @@ V_{ref}(w_x, w_z) = \arg\min_V \frac{\overbrace{P_b\big(V,\ \delta_t(V, \gamma_a
 
 It is computed once as a table over $(w_x, w_z)$ (examples: 12.3 m/s in still air, 14.8 m/s in a 6 m/s
 headwind, 11.2 m/s in an 8 m/s tailwind) and kept at least 0.5 m/s above $V_{min}$, because tracking a
-speed that sits on the minimum-speed limit made the controller chatter. Without this reference the
-baseline would lose 8% in a 6 m/s headwind just by flying the still-air speed, which would make it a
-sacrificial opponent.
+speed that sits on the minimum-speed limit made the controller chatter. The zero-wind-optimized baseline shows
+what this is worth: flying the still-air speed in a 6 m/s headwind costs about 8% more.
 
 **Tuning** (same effort as the energy MPC, on the rising-air, mixed and goal-altitude cases with
 forecast errors and actuator lag, picking the lowest fair energy):

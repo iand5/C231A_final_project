@@ -16,6 +16,8 @@ import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
+from energy_mpc.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
+
 DEFAULT_CASES = ["still_air", "headwind", "tailwind", "rising_air", "sinking_air", "goal_altitude"]
 
 
@@ -40,7 +42,8 @@ def main(argv=None):
     ap.add_argument("--kinds", nargs="+", default=["both"], choices=["both", "scale", "added"])
     ap.add_argument("--scales", nargs="+", type=float, default=[0.0, 0.5, 1.0, 1.5, 2.0])
     ap.add_argument("--seeds", type=int, default=5, help="seeds 0..n-1 for each error size > 0")
-    ap.add_argument("--controllers", nargs="+", default=["baseline", "energy"])
+    ap.add_argument("--controllers", nargs="+", default=DEFAULT_CONTROLLERS,
+                    choices=list(CONTROLLERS))
     ap.add_argument("--no-lag", action="store_true")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--out", default="results/sweep.csv")

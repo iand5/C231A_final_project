@@ -14,11 +14,12 @@ wind whose forecast is wrong.
 
     energy_mpc/            the package (pip install -e .)
       model/               X8 numbers (params.py), CasADi equations of motion (dynamics.py), trim.py,
-                           best speed for a given wind (speed_to_fly.py, for the baseline)
+                           best speed for a given wind (speed_to_fly.py, for the wind-optimized baseline)
       wind/                forecast pieces (forecast.py), drifting errors (errors.py),
                            test cases (cases.py), field check and plots (check.py)
       simulator.py         flies the plane through the true wind (forecast + errors), with actuator lag
-      mpc/                 common.py (shared NLP, limits, smoothing), baseline.py, energy.py
+      mpc/                 common.py (shared NLP, limits, smoothing), baseline.py (zero-wind-optimized and
+                           wind-optimized baselines), energy.py
       estimator.py         wind estimator, stretch goal (to come)
     experiments/           run_case.py (one case: fly, metrics, plot, animation), sweep.py (case 7)
     analysis/              metrics.py (fair energy etc.), plots.py (one flight, the sweep),

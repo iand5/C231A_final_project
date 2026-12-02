@@ -11,7 +11,7 @@ Without the correction a controller could "save" battery by arriving lower or sl
 region has a 20 m radius: 20 m of height is about 660 J, roughly 9% of a 1.5 km trip).
 
     from analysis.metrics import metrics, table
-    print(table({"baseline": log_b, "energy": log_e}))
+    print(table({"Baseline_wind_optimized": log_b, "energy": log_e}))
 """
 import numpy as np
 
@@ -61,12 +61,13 @@ def metrics(log, eta_ref=P.ETA_REF):
 
 
 def compare(logs, eta_ref=P.ETA_REF):
-    """{name: metrics} for several logs, plus the fair-energy saving of each against 'baseline'."""
+    """{name: metrics} for several logs, plus each one's fair-energy saving against every baseline
+    present (controllers whose name starts with 'baseline')."""
     out = {name: metrics(log, eta_ref) for name, log in logs.items()}
-    if "baseline" in out:
-        base = out["baseline"]["fair energy [J]"]
+    for b in [n for n in out if n.lower().startswith("baseline")]:
+        base = out[b]["fair energy [J]"]
         for m in out.values():
-            m["fair energy saved vs baseline [%]"] = 100 * (base - m["fair energy [J]"]) / base
+            m[f"saved vs {b} [%]"] = 100 * (base - m["fair energy [J]"]) / base
     return out
 
 
@@ -84,7 +85,8 @@ def table(logs_or_metrics, eta_ref=P.ETA_REF):
         if isinstance(v, (float, np.floating)):
             return f"{v:.3g}" if abs(v) < 100 else f"{v:.0f}"
         return str(v)
-    lines = [" " * w + "".join(f"{n:>16}" for n in names)]
+    cw = max(16, max(len(n) for n in names) + 2)
+    lines = [" " * w + "".join(f"{n:>{cw}}" for n in names)]
     for k in keys:
-        lines.append(f"{k:<{w}}" + "".join(f"{fmt(rows[n].get(k, '')):>16}" for n in names))
+        lines.append(f"{k:<{w}}" + "".join(f"{fmt(rows[n].get(k, '')):>{cw}}" for n in names))
     return "\n".join(lines)

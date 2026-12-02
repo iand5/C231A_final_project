@@ -2,12 +2,12 @@
 Animate one or more flights of the same case as a GIF or MP4: a side view with the forecast vertical
 wind in the background, each plane's trail and current MPC plan, and the fair energy used so far.
 
-    python -m analysis.animate results/runs/rising_air/baseline__perfect.npz results/runs/rising_air/energy__perfect.npz
+    python -m analysis.animate results/runs/rising_air/Baseline_wind_optimized__perfect.npz results/runs/rising_air/energy__perfect.npz
     python -m analysis.animate <logs...> --out results/figures/rising_air.mp4 --speed 6 --fps 20
 
 MP4 needs ffmpeg on the PATH; GIF works everywhere. Or from Python:
     from analysis.animate import animate
-    animate({"baseline": log_b, "energy": log_e}, case, "results/figures/rising_air.gif")
+    animate({"Baseline_wind_optimized": log_b, "energy": log_e}, case, "results/figures/rising_air.gif")
 """
 import argparse
 from pathlib import Path

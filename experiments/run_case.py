@@ -20,7 +20,7 @@ import numpy as np
 
 from energy_mpc import Simulator
 from energy_mpc.model import params as P, trim_state
-from energy_mpc.mpc import CONTROLLERS
+from energy_mpc.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
 from energy_mpc.wind import ErrorModel, cases
 
 RESULTS = Path("results")
@@ -67,7 +67,8 @@ def fly(case_name, controller, seed=None, scale=1.0, kind="both", lag=True, t_en
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("case", help="case name or SCOPE number, e.g. headwind or 2")
-    ap.add_argument("--controllers", nargs="+", default=["baseline", "energy"])
+    ap.add_argument("--controllers", nargs="+", default=DEFAULT_CONTROLLERS,
+                    choices=list(CONTROLLERS))
     ap.add_argument("--seed", type=int, default=None, help="forecast-error seed (none = perfect forecast)")
     ap.add_argument("--scale", type=float, default=1.0, help="error size, times the defaults")
     ap.add_argument("--kind", default="both", choices=["both", "scale", "added"])

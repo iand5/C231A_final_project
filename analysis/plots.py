@@ -2,12 +2,12 @@
 Plots of one flight (every controller on the same axes, against distance flown) and of the
 forecast-error sweep.
 
-    python -m analysis.plots run results/runs/headwind/baseline__perfect.npz results/runs/headwind/energy__perfect.npz
+    python -m analysis.plots run results/runs/headwind/Baseline_wind_optimized__perfect.npz results/runs/headwind/energy__perfect.npz
     python -m analysis.plots sweep results/sweep.csv
 
 From Python:
     from analysis.plots import plot_run, plot_sweep
-    plot_run({"baseline": log_b, "energy": log_e}, case, "results/figures/headwind.png")
+    plot_run({"Baseline_wind_optimized": log_b, "energy": log_e}, case, "results/figures/headwind.png")
 """
 import csv
 import sys
@@ -21,8 +21,9 @@ from energy_mpc.model import params as P
 from energy_mpc.model.dynamics import mech_energy
 
 # Categorical slots, fixed order (validated palette): controller -> color follows the controller.
-COLORS = {"baseline": "#2a78d6", "energy": "#eb6834"}
-EXTRA = ["#1baf7a", "#6250d6", "#e34948"]
+COLORS = {"Baseline_zero_wind_optimized": "#2a78d6", "energy": "#eb6834", "Baseline_wind_optimized": "#1baf7a",
+          "Baseline_forecast_wind_optimized": "#6250d6"}
+EXTRA = ["#e34948", "#008300", "#e87ba4"]
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 
 
@@ -122,16 +123,16 @@ def read_sweep(path):
         return list(csv.DictReader(fh))
 
 
-def savings(rows):
-    """{(case, kind): {scale: [saving % per seed]}}, paired by seed, energy vs baseline fair energy."""
+def savings(rows, base="Baseline_wind_optimized"):
+    """{(case, kind): {scale: [saving % per seed]}}, paired by seed, energy vs `base` fair energy."""
     fair = {}
     for r in rows:
         key = (r["case"], r["error_kind"], float(r["error_scale"]), int(r["seed"]))
         fair.setdefault(key, {})[r["controller"]] = float(r["fair energy [J]"])
     out = defaultdict(lambda: defaultdict(list))
     for (case, kind, scale, seed), d in fair.items():
-        if "baseline" in d and "energy" in d:
-            out[(case, kind)][scale].append(100 * (d["baseline"] - d["energy"]) / d["baseline"])
+        if base in d and "energy" in d:
+            out[(case, kind)][scale].append(100 * (d[base] - d["energy"]) / d[base])
     # error-free runs (scale 0) belong to every kind
     for (case, kind), d in list(out.items()):
         for k2 in {k for c, k in out if c == case}:
@@ -140,19 +141,19 @@ def savings(rows):
     return out
 
 
-def plot_sweep(csv_path, out=None):
+def plot_sweep(csv_path, out=None, base="Baseline_wind_optimized"):
     """Fair energy saved by the energy MPC over the baseline versus forecast-error size, per case.
     Dots are seeds; the line is the mean."""
     import matplotlib.pyplot as plt
     rows = read_sweep(csv_path)
-    sv = savings(rows)
+    sv = savings(rows, base)
     cases = list(dict.fromkeys(c for c, _ in sv))
     kinds = list(dict.fromkeys(k for _, k in sv))
     n = len(cases)
     cols = min(3, n)
     fig, axs = plt.subplots(int(np.ceil(n / cols)), cols, figsize=(4.2 * cols, 3.4 * np.ceil(n / cols)),
                             squeeze=False, sharey=True)
-    kind_colors = {k: c for k, c in zip(kinds, [COLORS["energy"], EXTRA[0], EXTRA[1]])}
+    kind_colors = {k: c for k, c in zip(kinds, [COLORS["energy"], COLORS["Baseline_forecast_wind_optimized"], EXTRA[0]])}
     for ax, case in zip(axs.ravel(), cases):
         _style(ax)
         ax.axhline(0, color=MUTED, lw=1)
@@ -174,7 +175,7 @@ def plot_sweep(csv_path, out=None):
     if len(kinds) > 1:
         h, l = axs.ravel()[0].get_legend_handles_labels()
         fig.legend(h, l, loc="upper right", ncol=len(kinds), frameon=False)
-    fig.suptitle("Energy MPC vs baseline: fair energy saved (dots = seeds, line = mean)",
+    fig.suptitle(f"Energy MPC vs {base}: fair energy saved (dots = seeds, line = mean)",
                  x=0.01, ha="left", fontsize=12, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     if out:

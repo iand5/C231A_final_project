@@ -23,11 +23,13 @@ forecast wind, even when the forecast is wrong?
 ## 3. Plan in one paragraph
 
 Model the X8 as a point mass with throttle and angle of attack as inputs (4 states: position,
-altitude, airspeed, flight-path angle). Build two NMPCs with the same model, limits and smoothing: a
-**baseline** that holds the goal altitude and flies the best-range speed for the forecast wind (what a
-good pilot would do), and an **energy-aware** MPC whose cost is battery energy used, minus credit for
-height and speed gained, plus a price per meter still to go to the goal. Tune both with the same
-effort; the baseline must not be a sacrificial opponent. Both plan with a wind forecast; the simulated
+altitude, airspeed, flight-path angle). Build three NMPCs with the same model, limits and smoothing:
+two **baselines** that hold the goal altitude, one flying the still-air best-range speed whatever the
+wind (a simple autopilot) and one flying the best-range speed for the wind it measured over the last
+5 s (what a good pilot would do), and an **energy-aware** MPC whose cost is battery energy used, minus
+credit for height and speed gained, plus a price per meter still to go to the goal. Tune all with the
+same effort; the baselines must not be sacrificial opponents. The energy MPC plans with a wind
+forecast and the baselines use no forecast; the simulated
 plane flies through a wind that differs from it by slowly drifting errors (the forecast wind too strong
 or too weak, plus wind it missed), and its throttle and angle of attack respond with a short lag the
 MPCs do not model. Re-planning every step corrects for both. Fly both through the same wind cases and
@@ -41,9 +43,10 @@ every case. Cases 1-6 first use a perfect forecast (no error), then repeat with 
 
 1. **Still air.** Sanity check: the energy MPC should settle near the best-range speed,
    12.4 m/s (5.1 J/m), from [`tools/x8_trim.py`](tools/x8_trim.py).
-2. **Steady headwind.** Both should fly faster (the baseline through its speed reference); expect
-   little difference.
-3. **Steady tailwind.** Both should fly slower; expect little difference.
+2. **Steady headwind.** The energy MPC and the wind-optimized baseline should fly faster; expect little
+   difference between them, and the zero-wind-optimized baseline to use more energy.
+3. **Steady tailwind.** The energy MPC and the wind-optimized baseline should fly slower; expect little
+   difference between them.
 4. **Rising-air zone** (a smooth bump in vertical wind). Expect less throttle and some climbing
    (the energy MPC keeps more of the height).
 5. **Sinking-air zone.** Expect both to cross quickly.
@@ -60,7 +63,7 @@ every case. Cases 1-6 first use a perfect forecast (no error), then repeat with 
 - Flight time (s), so saving energy by flying slowly shows up as a trade-off
 - Whether each controller reaches the goal region and stays within all limits
 - MPC solve time per step (mean and worst case)
-- Fair energy saved by the energy MPC over the baseline, versus forecast error size
+- Fair energy saved by the energy MPC over each baseline, versus forecast error size
 - Time below $V_{min}$, final altitude error, throttle travel (watching for odd behavior the cost
   invites, such as riding the speed limit or arriving at the edge of the goal region)
 - Plots over distance: altitude, airspeed, throttle, angle of attack, for each controller and case

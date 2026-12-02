@@ -7,8 +7,9 @@ from energy_mpc import Log, Simulator
 from energy_mpc.model import params as P, trim_state
 from energy_mpc.model.dynamics import mech_energy
 from energy_mpc.model.speed_to_fly import best_speed
-from energy_mpc.mpc import BaselineMPC, EnergyMPC
+from energy_mpc.mpc import EnergyMPC, BaselineZeroWindOptimized, BaselineWindOptimized
 from energy_mpc.wind import WindField
+from energy_mpc.wind.forecast import Uniform
 
 S0, U0 = trim_state(P.V_C)
 
@@ -49,11 +50,27 @@ def test_fair_energy_prices_lost_height():
 
 
 def test_baseline_holds_cruise_in_still_air():
-    mpc = BaselineMPC(WindField(), (1500.0, 100.0), U0)
+    mpc = BaselineZeroWindOptimized(WindField(), (1500.0, 100.0), U0)
     log = Simulator(WindField()).run(mpc, S0, (1500.0, 100.0), u0=U0, t_end=20.0)
     assert np.abs(log.s[:, 2] - P.V_C).max() < 0.2
     assert np.abs(log.s[:, 1] - 100.0).max() < 1.0
     assert all(mpc.log()["success"])
+
+
+def test_measured_wind_baseline_averages_recent_samples():
+    mpc = BaselineWindOptimized(WindField(), (1500.0, 100.0), U0, window=4)
+    for k in range(6):                                                  # only the last 4 count
+        mpc.measure(0.5 * k, S0, np.array([-6.0 if k >= 2 else 10.0, 0.0]))
+    np.testing.assert_allclose(mpc.speed_reference(None), best_speed(-6.0, 0.0))
+    fixed = BaselineZeroWindOptimized(WindField(), (1500.0, 100.0), U0)
+    np.testing.assert_allclose(fixed.speed_reference(None), P.V_C)
+
+
+def test_measured_wind_baseline_speeds_up_in_a_headwind():
+    head = WindField(Uniform(wx=-6.0))
+    mpc = BaselineWindOptimized(WindField(), (1500.0, 100.0), U0)          # no forecast of the wind
+    log = Simulator(head).run(mpc, S0, (1500.0, 100.0), u0=U0, t_end=30.0)
+    assert log.s[-1, 2] == pytest.approx(best_speed(-6.0, 0.0), abs=0.3)
 
 
 def test_energy_mpc_reaches_a_near_goal_at_best_range_speed():

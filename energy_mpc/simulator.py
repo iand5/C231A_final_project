@@ -118,7 +118,8 @@ class Simulator:
         return self._eval(np.asarray(s, float), np.zeros(2), t, None)[2]
 
     def run(self, policy, s0, goal, u0=None, t_end=900.0, dt_ctrl=P.DT, r_goal=P.R_G):
-        """Closed loop: every dt_ctrl, u = policy(t, s); hold u and integrate.
+        """Closed loop: every dt_ctrl, u = policy(t, s); hold u and integrate. A policy with a
+        `measure(t, s, w)` method is first given the wind at the plane (a wind sensor).
         u0: actual input at t = 0 (the trim input for a start in trim); None = the first command."""
         if t_end > self.errors.t_end:
             raise ValueError("t_end is longer than the sampled errors; sample with a larger t_end")
@@ -129,6 +130,8 @@ class Simulator:
         rows = [(t, s, np.full(2, np.nan), np.full(2, np.nan) if ua is None else ua, w, q, np.nan, E)]
         end = "t_end"
         while t < t_end - 1e-9 and end == "t_end":
+            if hasattr(policy, "measure"):           # wind sensor: true wind at the plane, now
+                policy.measure(t, s.copy(), np.array(w, float))
             u = np.asarray(policy(t, s.copy()), float).ravel()
             ua = u if ua is None else ua
             for _ in range(n_sub):
