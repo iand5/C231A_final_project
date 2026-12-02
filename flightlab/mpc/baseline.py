@@ -13,7 +13,7 @@ airspeed reference, and ignore the battery. Three versions differ only in the sp
 
     J_T = sum_{k=1}^{N-1} e_k' Q e_k  +  e_N' P e_N  +  J_smooth,     e_k = [z_k - z_G, V_k - V_ref,k, gamma_k]
 
-The wind-aware references use the "speed to fly" (energy_mpc.model.speed_to_fly): faster into a
+The wind-aware references use the "speed to fly" (flightlab.model.speed_to_fly): faster into a
 headwind or sinking air, slower in a tailwind or rising air, as a competent pilot would fly.
 
 P is the LQR (linear quadratic regulator) cost-to-go for [z, V, gamma] on the still-air model

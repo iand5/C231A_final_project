@@ -3,13 +3,13 @@ import numpy as np
 import pytest
 
 from analysis.metrics import metrics
-from energy_mpc import Log, Simulator
-from energy_mpc.model import params as P, trim_state
-from energy_mpc.model.dynamics import mech_energy
-from energy_mpc.model.speed_to_fly import best_speed
-from energy_mpc.mpc import EnergyMPC, BaselineZeroWindOptimized, BaselineWindOptimized
-from energy_mpc.wind import WindField
-from energy_mpc.wind.forecast import Uniform
+from flightlab import Log, Simulator
+from flightlab.model import params as P, trim_state
+from flightlab.model.dynamics import mech_energy
+from flightlab.model.speed_to_fly import best_speed
+from flightlab.mpc import EnergyMPC, BaselineZeroWindOptimized, BaselineWindOptimized
+from flightlab.wind import WindField
+from flightlab.wind.forecast import Uniform
 
 S0, U0 = trim_state(P.V_C)
 
@@ -73,7 +73,7 @@ def test_measured_wind_baseline_speeds_up_in_a_headwind():
     assert log.s[-1, 2] == pytest.approx(best_speed(-6.0, 0.0), abs=0.3)
 
 
-def test_energy_mpc_reaches_a_near_goal_at_best_range_speed():
+def test_flightlab_reaches_a_near_goal_at_best_range_speed():
     goal = (400.0, 100.0)
     mpc = EnergyMPC(WindField(), goal, U0)
     log = Simulator(WindField()).run(mpc, S0, goal, u0=U0, t_end=60.0)

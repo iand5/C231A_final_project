@@ -15,7 +15,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from energy_mpc.model import params as P
+from flightlab.model import params as P
 
 from .plots import INK, MUTED, _style, color, fair_energy_curve
 
@@ -139,8 +139,8 @@ def main(argv=None):
     ap.add_argument("--speed", type=float, default=8.0, help="simulated seconds per real second")
     ap.add_argument("--fps", type=int, default=15)
     a = ap.parse_args(argv)
-    from energy_mpc.simulator import Log
-    from energy_mpc.wind import cases
+    from flightlab.simulator import Log
+    from flightlab.wind import cases
     logs = {}
     for p in a.logs:
         log = Log.load(p)

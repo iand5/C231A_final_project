@@ -1,7 +1,7 @@
 # Energy-aware MPC for a small fixed-wing UAV in wind
 
 ME C231A / EE C220B final project. This page is the single source for the math; edit it directly.
-Code in [`energy_mpc/`](../energy_mpc) uses the same symbols.
+Code in [`flightlab/`](../flightlab) uses the same symbols.
 
 ## Summary (read this first)
 

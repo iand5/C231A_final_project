@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from energy_mpc import Simulator
-from energy_mpc.model import params as P, trim_state
-from energy_mpc.model.dynamics import battery_power_np, lift_drag, thrust
-from energy_mpc.wind import ErrorModel, cases
+from flightlab import Simulator
+from flightlab.model import params as P, trim_state
+from flightlab.model.dynamics import battery_power_np, lift_drag, thrust
+from flightlab.wind import ErrorModel, cases
 
 S0, U0 = trim_state(P.V_C)
 

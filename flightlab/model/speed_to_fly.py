@@ -12,7 +12,7 @@ has no solution), power is 0 and the slowest such speed is picked.
 
 The table is computed once per process (about 2 s) and then interpolated:
 
-    from energy_mpc.model.speed_to_fly import best_speed
+    from flightlab.model.speed_to_fly import best_speed
     best_speed(-6.0, 0.0)      # about 14.8 m/s in a 6 m/s headwind
 """
 from functools import lru_cache

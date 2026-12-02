@@ -15,8 +15,8 @@ region has a 20 m radius: 20 m of height is about 660 J, roughly 9% of a 1.5 km 
 """
 import numpy as np
 
-from energy_mpc.model import params as P
-from energy_mpc.model.dynamics import mech_energy
+from flightlab.model import params as P
+from flightlab.model.dynamics import mech_energy
 
 
 def metrics(log, eta_ref=P.ETA_REF):

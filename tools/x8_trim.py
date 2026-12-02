@@ -5,8 +5,8 @@ Run:  python tools/x8_trim.py
 """
 import numpy as np
 
-from energy_mpc.model import eta_ref, params as P, trim
-from energy_mpc.model.dynamics import battery_power_np, thrust_np
+from flightlab.model import eta_ref, params as P, trim
+from flightlab.model.dynamics import battery_power_np, thrust_np
 
 
 def main():

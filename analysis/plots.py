@@ -17,8 +17,8 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from energy_mpc.model import params as P
-from energy_mpc.model.dynamics import mech_energy
+from flightlab.model import params as P
+from flightlab.model.dynamics import mech_energy
 
 # Categorical slots, fixed order (validated palette): controller -> color follows the controller.
 COLORS = {"Baseline_zero_wind_optimized": "#2a78d6", "energy": "#eb6834", "Baseline_wind_optimized": "#1baf7a",
@@ -195,8 +195,8 @@ def main(argv=None):
         out = Path("results/figures/sweep.png")
         plot_sweep(path, out)
     else:
-        from energy_mpc.simulator import Log
-        from energy_mpc.wind import cases
+        from flightlab.simulator import Log
+        from flightlab.wind import cases
         logs = {}
         for p in argv[1:]:
             log = Log.load(p)

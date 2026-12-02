@@ -16,7 +16,7 @@ import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from energy_mpc.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
+from flightlab.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
 
 DEFAULT_CASES = ["still_air", "headwind", "tailwind", "rising_air", "sinking_air", "goal_altitude"]
 
@@ -24,7 +24,7 @@ DEFAULT_CASES = ["still_air", "headwind", "tailwind", "rising_air", "sinking_air
 def _one(job):
     """Fly (or load) one flight and return its metrics row. Runs in a worker process."""
     from analysis.metrics import metrics
-    from energy_mpc.simulator import Log
+    from flightlab.simulator import Log
     from experiments.run_case import fly, run_path
     case, kind, scale, seed, ctrl, lag = job
     seed_ = None if scale == 0 else seed

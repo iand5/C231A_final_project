@@ -18,10 +18,10 @@ from pathlib import Path
 
 import numpy as np
 
-from energy_mpc import Simulator
-from energy_mpc.model import params as P, trim_state
-from energy_mpc.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
-from energy_mpc.wind import ErrorModel, cases
+from flightlab import Simulator
+from flightlab.model import params as P, trim_state
+from flightlab.mpc import CONTROLLERS, DEFAULT_CONTROLLERS
+from flightlab.wind import ErrorModel, cases
 
 RESULTS = Path("results")
 

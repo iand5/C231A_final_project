@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "energy_mpc"
+name = "flightlab"
 version = "0.1.0"
 description = "Energy-aware MPC for a small fixed-wing UAV in wind (C231A final project)"
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ dependencies = ["numpy", "scipy", "matplotlib", "casadi>=3.6"]
 dev = ["pytest", "jupyter"]
 
 [tool.setuptools.packages.find]
-include = ["energy_mpc*"]
+include = ["flightlab*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

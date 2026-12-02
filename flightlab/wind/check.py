@@ -2,8 +2,8 @@
 Check a forecast field: is it defined and smooth everywhere on the route, and is it too strong for the
 X8 once the forecast errors are added? Optionally plot it.
 
-Run:  python -m energy_mpc.wind.check              (all cases, plots in results/wind/)
-      python -m energy_mpc.wind.check headwind     (one case)
+Run:  python -m flightlab.wind.check              (all cases, plots in results/wind/)
+      python -m flightlab.wind.check headwind     (one case)
 """
 import sys
 from pathlib import Path

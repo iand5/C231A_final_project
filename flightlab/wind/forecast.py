@@ -8,13 +8,13 @@ derivatives along the predicted path. Write custom pieces with CasADi math (ca.e
 ca.sin, ...), never NumPy, so the same formula runs in the simulator and the controller:
 
     import casadi as ca
-    from energy_mpc.wind import Custom, Uniform, WindField
+    from flightlab.wind import Custom, Uniform, WindField
 
     gust = Custom(lambda x, z: (2.0 * ca.sin(x / 200.0), 0.0), label="wavy tailwind")
     field = WindField(Uniform(wx=-3.0), gust)
     field(400.0, 100.0)      # -> (w, J): wind [w_x, w_z] and its Jacobian d(w)/d(x, z)
 
-Check a new field with:  python -m energy_mpc.wind.check
+Check a new field with:  python -m flightlab.wind.check
 """
 from dataclasses import dataclass
 from typing import Callable

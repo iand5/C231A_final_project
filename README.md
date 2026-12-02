@@ -12,7 +12,7 @@ wind whose forecast is wrong.
 
 ## Layout
 
-    energy_mpc/            the package (pip install -e .)
+    flightlab/             the package (pip install -e .)
       model/               X8 numbers (params.py), CasADi equations of motion (dynamics.py), trim.py,
                            best speed for a given wind (speed_to_fly.py, for the wind-optimized baseline)
       wind/                forecast pieces (forecast.py), drifting errors (errors.py),
@@ -45,7 +45,7 @@ Check everything works:
 
     python -m pytest                       # model, wind, simulator and controller tests
     python tools/x8_trim.py                # cruise numbers in the docs
-    python -m energy_mpc.wind.check        # wind cases: sizes, warnings, plots in results/wind/
+    python -m flightlab.wind.check        # wind cases: sizes, warnings, plots in results/wind/
 
 ## Running experiments
 
@@ -63,9 +63,9 @@ one is the **fair energy** (battery energy corrected for height and speed gained
 ## Using it from Python
 
 ```python
-from energy_mpc import Simulator
-from energy_mpc.model import params as P, trim_state
-from energy_mpc.wind import ErrorModel, cases
+from flightlab import Simulator
+from flightlab.model import params as P, trim_state
+from flightlab.wind import ErrorModel, cases
 
 case = cases.get("rising_air")                     # or a SCOPE number: cases.get(4)
 errors = ErrorModel().sample(seed=1)               # same seed -> same forecast errors
@@ -76,7 +76,7 @@ log = sim.run(lambda t, s: u_trim, case.s0, case.goal, u0=u_trim)   # any policy
 print(log.summary())
 
 # or with a controller (it is a policy: mpc(t, s) -> u)
-from energy_mpc.mpc import EnergyMPC
+from flightlab.mpc import EnergyMPC
 mpc = EnergyMPC(case.forecast, case.goal, u_trim)
 log = sim.run(mpc, s0, case.goal, u0=u_trim)
 log.ctrl = mpc.log()                               # lambda, solve time, plans, ... per MPC step
@@ -84,7 +84,7 @@ log.ctrl = mpc.log()                               # lambda, solve time, plans, 
 
 Make your own wind field from pieces (`Uniform`, `Bump`, `Shear`, `RouteChange`) or a `Custom` formula
 written with CasADi math (`ca.exp`, `ca.tanh`, ...); see the top of
-[energy_mpc/wind/forecast.py](energy_mpc/wind/forecast.py).
+[flightlab/wind/forecast.py](flightlab/wind/forecast.py).
 
 ## Working in git
 

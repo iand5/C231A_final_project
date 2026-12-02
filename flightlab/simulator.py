@@ -10,8 +10,8 @@ with first-order lags, u_act' = (u_cmd - u_act) / tau, tau = (TAU_T, TAU_ALPHA) 
 stands in for the motor response and the pitch dynamics the point-mass model leaves out. lag=None
 makes the inputs act instantly.
 
-    from energy_mpc import Simulator
-    from energy_mpc.wind import ErrorModel, cases
+    from flightlab import Simulator
+    from flightlab.wind import ErrorModel, cases
 
     case = cases.get("headwind")
     sim = Simulator(case.forecast, ErrorModel().sample(seed=1))
