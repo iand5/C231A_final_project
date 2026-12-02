@@ -3,9 +3,9 @@ import casadi as ca
 import numpy as np
 import pytest
 
-from energy_mpc.wind import (Bump, Custom, ErrorModel, RouteChange, Shear, Uniform, WindField,
+from flightlab.wind import (Bump, Custom, ErrorModel, RouteChange, Shear, Uniform, WindField,
                              cases)
-from energy_mpc.wind.check import check_field
+from flightlab.wind.check import check_field
 
 
 def test_pieces():

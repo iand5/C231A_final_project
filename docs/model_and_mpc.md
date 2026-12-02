@@ -1,13 +1,13 @@
 # Energy-aware MPC for a small fixed-wing UAV in wind
 
 ME C231A / EE C220B final project. This page is the single source for the math; edit it directly.
-Code in [`energy_mpc/`](../energy_mpc) uses the same symbols.
+Code in [`flightlab/`](../flightlab) uses the same symbols.
 
 ## Summary (read this first)
 
 **Question.** Can an MPC that minimizes battery energy fly a small electric plane to a goal point
-through wind using less energy than a standard MPC that just holds altitude and speed, even when its
-wind forecast is wrong?
+through wind using less energy than a well-tuned tracking MPC that holds altitude and flies the best
+speed for the forecast wind, even when the forecast is wrong?
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,8 @@ flowchart LR
 wind the plane actually flies through differs from it in two ways that drift slowly over time and that
 the controller does not know: the forecast wind is **too strong or too weak** by some percentage, and
 there is **extra wind the forecast missed**. Re-planning every step from the measured state is what
-corrects for the errors.
+corrects for the errors. The simulated plane also follows throttle and angle-of-attack commands with a
+short lag that the MPCs do not model ([Section 5](#simulated-plane-vs-mpc-model)).
 
 ```math
 w = \underbrace{(1 + \varepsilon)}_{\text{scale error}}\ \underbrace{w_f}_{\text{forecast}} \;+\; \underbrace{e}_{\text{added error}}
@@ -70,9 +71,14 @@ J_E = \underbrace{E_{used}}_{\text{battery spent in window}}
 The estimate is its weak point: the price per remaining meter $\lambda$ and the exchange rate
 $\eta_{ref}$ inside $E_{credit}$ both have to be chosen ([Section 5](#5-the-two-controllers)).
 
-**What to expect.** In still air the cheapest speed is about **12.4 m/s (5.1 J per meter)**. With wind,
-the energy MPC should fly faster into headwinds, use less throttle in rising air, and cross sinking air
-quickly. The baseline ignores all of that.
+**What to expect.** In still air the cheapest speed is about **12.4 m/s (5.1 J per meter)**. There are
+two baselines. The **zero-wind-optimized baseline** always flies that still-air speed, like a simple autopilot.
+The **wind-optimized baseline** flies the best speed for the wind it has measured over the last few
+seconds (faster into a headwind or through sinking air), so it is a fair opponent: against it the
+energy MPC can only win by things tracking cannot do, such as keeping height gained in rising air,
+trading speed for height, and planning ahead with the forecast. Flights are scored
+by their **fair energy**: battery energy corrected for height and speed gained or lost
+([Metrics](#metrics-how-a-flight-is-scored)).
 
 The rest of the page defines every piece. Each section starts with the symbols it uses.
 
@@ -312,7 +318,8 @@ stays accurate at 0.5 s, and it is what our capstone's NMPC uses.
 | $\lambda$ | estimated energy per remaining meter | J/m |
 | $\eta_{ref}$ | exchange rate: battery joules per joule of stored energy | - |
 | $E_0,\ E_N$ | mechanical energy now and at the end of the horizon | J |
-| $s_{ref}$ | cruise reference state (baseline) | |
+| $V_{ref,k}$ | baseline's speed reference at step $k$ ($V_c$, or the best speed for the measured wind) | m/s |
+| $\bar w$, $n$ | measured wind averaged over the last $n$ control steps; $n = 10$ | m/s, - |
 | $Q,\ R,\ P$ | weights on tracking error, input changes, final error | |
 | $\Delta u_k = u_k - u_{k-1}$ | change in input from one step to the next | |
 
@@ -353,11 +360,14 @@ E_{used} = \sum_{k=0}^{N-1} \underbrace{P_b(V_k, \delta_{t,k})}_{\text{power at 
 E_{credit} = \frac{\overbrace{E_N - E_0}^{\text{stored energy gained}}}{\underbrace{\eta_{ref}}_{\text{exchange rate}}}
 ```
 
-**Distance to the goal** at the end of the window:
+**Distance to the goal** at the end of the window. The plane cannot hover, so a window that reaches
+past the goal must not be pushed to stop there: only the horizontal gap still **ahead** counts.
 
 ```math
-d_N = \sqrt{\underbrace{(x_N - x_G)^2}_{\text{horizontal gap}} + \underbrace{(z_N - z_G)^2}_{\text{altitude gap}}}
+d_N = \sqrt{\underbrace{\big(\max(x_G - x_N,\ 0)\big)^2}_{\text{horizontal gap still ahead}} + \underbrace{(z_N - z_G)^2}_{\text{altitude gap}}}
 ```
+
+The $\max$ is replaced by a smooth version (within about 1 m) so the solver can use its derivative.
 
 **Price per remaining meter**, updated after each solve to what the last plan achieved
 ($\star$ = previous solution):
@@ -366,7 +376,9 @@ d_N = \sqrt{\underbrace{(x_N - x_G)^2}_{\text{horizontal gap}} + \underbrace{(z_
 \lambda \leftarrow \frac{\overbrace{E_{used}^\star - E_{credit}^\star}^{\text{net energy spent}}}{\underbrace{d_0 - d_N^\star}_{\text{distance gained}}}
 ```
 
-It starts at the still-air best range, 5.1 J/m.
+It starts at the still-air best range, 5.1 J/m, and is kept between 1 and 30 J/m. It is not updated
+once the window reaches the goal ($d_N^\star$ within $r_G$), because the plan then includes flying past the
+goal and no longer describes the rest of the trip.
 
 **Open questions to test**
 
@@ -378,16 +390,28 @@ results.
 | Does the $\lambda$ update work? | $\lambda$ estimates the energy for the rest of the trip from recent flying, not from the wind ahead. Too low and the plane may barely make progress; too high and it may rush. It may lag for a few solves after a sudden headwind. | Run the headwind and wind-change cases; plot $\lambda$ over time; compare against a fixed $\lambda$; check how often the minimum-progress constraint is active. |
 | How sensitive is it to $\eta_{ref}$? | $\eta_{ref}$ sets how much stored height and speed are worth. Too low may make the plane climb for no reason; too high may make it give up altitude to save battery. | Still-air runs with $\eta_{ref}$ from 0.35 to 0.6: altitude should stay level at the right value. Repeat on a wind case and compare total energy. |
 | Is a 10 s window long enough? | The plane only sees about 125 m ahead; wind beyond that only enters through $\lambda$. | Repeat the rising-air case with $N$ = 10, 20, 40 and compare energy and solve time. |
-| Does it reach the goal reliably? | The goal only enters through $\lambda d_N$ and the progress constraint. | Goal above and below the starting altitude; check the final miss distance. |
+| Does it reach the goal reliably? | The goal only enters through $\lambda d_N$ and the progress constraint. Without the goal cone (below), a plane that climbed in rising air passed the goal too high to recover. | Goal above and below the starting altitude; check the final miss distance. |
+| Does the cost match the metric? | The cost prices stored energy with $\eta_{ref}$; the fair energy metric uses the same price, so the two agree. Remaining mismatch: energy the plan spends *after* passing the goal is counted. Emergent behavior seen: near the goal it slows toward $V_{min}$ and arrives at the edge of the goal region. | Compare battery and fair energy; check the final altitude error and the time spent near $V_{min}$. |
 | How much forecast error can it handle? | The plan is built on the forecast; the real wind differs by the scale errors $\varepsilon$ and added errors $e$. Savings over the baseline may shrink or vanish as the errors grow. | Sweep the error sizes $\sigma_q$ (and $\tau$), scale and added errors separately, and plot energy saved versus forecast error, for both controllers. |
 | Does it stay stable? | It is an *economic* MPC (it minimizes a real quantity, not a distance from a reference), so the standard tracking-MPC stability proof does not apply directly. | Watch for oscillating speed or altitude in the still-air and steady-wind cases. |
 
-### Baseline MPC
+### Baseline MPCs
 
-Holds level cruise at the goal altitude and best-range speed, and ignores the battery:
+Both baselines hold level flight at the goal altitude, track an airspeed reference $V_{ref}$, and ignore
+the battery. They differ only in $V_{ref}$:
+
+| Baseline | Speed reference $V_{ref}$ | Uses the forecast? |
+|---|---|---|
+| **Zero-wind optimized** (`Baseline_zero_wind_optimized`) | still-air best-range speed $V_c$ = 12.35 m/s, whatever the wind | no |
+| **Wind optimized** (`Baseline_wind_optimized`) | best speed for the measured wind, averaged over the last 5 s | no |
+
+The code also keeps a third version, `Baseline_forecast_wind_optimized`, which uses the best speed for the forecast
+wind along the predicted path. It is not part of the standard runs.
+
+Cost:
 
 ```math
-J_T = \underbrace{J_{track}}_{\text{stay near cruise}} + \underbrace{J_{terminal}}_{\text{end near cruise}} + \underbrace{J_{smooth}}_{\text{smooth inputs}}
+J_T = \underbrace{J_{track}}_{\text{stay near the reference}} + \underbrace{J_{terminal}}_{\text{end near it}} + \underbrace{J_{smooth}}_{\text{smooth inputs}}
 ```
 
 ```math
@@ -395,11 +419,43 @@ J_{track} = \sum_{k=1}^{N-1} \tilde s_k^\top Q\,\tilde s_k,
 \qquad
 J_{terminal} = \tilde s_N^\top P\,\tilde s_N,
 \qquad
-\tilde s_k = \underbrace{s_k - s_{ref}}_{\text{error from cruise}}
+\tilde s_k = \underbrace{[z_k - z_G,\ V_k - V_{ref,k},\ \gamma_k]}_{\text{error from level flight at the reference speed}}
 ```
 
-$Q$ puts no weight on $x$, so the plane moves forward freely. $P$ comes from LQR (linear quadratic
-regulator) on the model linearized at cruise.
+$Q$ puts no weight on $x$, so the plane
+moves forward freely. $P$ comes from LQR (linear quadratic regulator) on the model linearized at
+still-air cruise.
+
+**Speed to fly (wind-optimized baseline).** A pilot flies faster into a headwind or through sinking air
+and slower in a tailwind or rising air. The wind-optimized baseline does the same. Every 0.5 s it reads
+the wind at the plane, as an autopilot does from GPS ground velocity minus air velocity, and averages
+the last $n$ readings:
+
+```math
+\bar w = \frac{1}{n} \sum_{j=0}^{n-1} \underbrace{w(t - j\Delta t)}_{\text{wind measured } j \text{ steps ago}},
+\qquad n = 10 \ (5\ \text{s})
+```
+
+The window is long enough to smooth out noise but short enough to follow a change in the wind within a
+few seconds. The simulator has no sensor noise yet, so for now the average only adds a short delay.
+$V_{ref}$ is the airspeed that minimizes battery energy per meter of ground while holding altitude in
+the wind $\bar w$, and is held constant over the horizon:
+
+```math
+V_{ref}(w_x, w_z) = \arg\min_V \frac{\overbrace{P_b\big(V,\ \delta_t(V, \gamma_a)\big)}^{\text{power to hold altitude}}}{\underbrace{V\cos\gamma_a + w_x}_{\text{ground speed}}},
+\qquad
+\underbrace{V\sin\gamma_a = -w_z}_{\text{climb through the air cancels the vertical wind}}
+```
+
+It is computed once as a table over $(w_x, w_z)$ (examples: 12.3 m/s in still air, 14.8 m/s in a 6 m/s
+headwind, 11.2 m/s in an 8 m/s tailwind) and kept at least 0.5 m/s above $V_{min}$, because tracking a
+speed that sits on the minimum-speed limit made the controller chatter. The zero-wind-optimized baseline shows
+what this is worth: flying the still-air speed in a 6 m/s headwind costs about 8% more.
+
+**Tuning** (same effort as the energy MPC, on the rising-air, mixed and goal-altitude cases with
+forecast errors and actuator lag, picking the lowest fair energy):
+$Q = \mathrm{diag}(0.2,\ 50,\ 2000)$ in J per unit error squared. A light altitude weight lets it keep
+some height gained in rising air.
 
 ### Shared pieces
 
@@ -429,7 +485,9 @@ Why it is needed:
 **Tuning.** In the energy MPC every other term is in joules, so $r_t$ and $r_\alpha$ are "joules of
 penalty per unit of change squared". Start small, so smoothing never outweighs real energy savings, and
 raise them only until the inputs stop chattering. The baseline uses the same $R$, so differences between
-the two controllers come from the energy cost, not from smoothing.
+the two controllers come from the energy cost, not from smoothing. Chosen: $r_t = 100$,
+$r_\alpha = 20000$ (with the actuator lag, a lighter $r_\alpha$ let the angle of attack chatter; the
+heavier one cost the energy MPC nothing).
 
 **Constraints** (hard; state limits apply from step 1, since step 0 is the measured state)
 
@@ -439,13 +497,45 @@ the two controllers come from the energy cost, not from smoothing.
 | $0 \le \delta_{t,k} \le 1$ | throttle range |
 | $-10^\circ \le \alpha_k \le 12^\circ$ | range where the lift model is valid; avoids stall |
 | $\lvert\Delta u_k\rvert \le \Delta u_{max}$ | throttle and angle-of-attack rate limits |
-| $V_{min} \le V_k \le V_{max}$ | stall margin and top speed |
+| $V_{min} + 0.3 \le V_k \le V_{max}$ | stall margin and top speed; the 0.3 m/s back-off covers the lag and wind error that carry the real plane past the plan |
 | $z_{min} \le z_k \le z_{max}$ | ground clearance and ceiling |
 | $\lvert\gamma_k\rvert \le \gamma_{max}$ | gentle climbs and dives |
-| $d_0 - d_N \ge \Delta d_{min}$ (energy MPC) | keep making progress, even while $\lambda$ catches up |
+| $\lvert z_k - z_G\rvert \le r_G/2 + c\,\max(x_G - x_k,\ 0)$ | **goal cone**, $c = 0.1$: the window only sees about 125 m ahead and the plane cannot turn back, so the altitude gap must shrink as the goal gets closer |
+| $d_N \le \max(d_0 - \Delta d_{min},\ r_G/2)$ (energy MPC) | keep making progress, even while $\lambda$ catches up; relaxed near the end so it never asks for more than reaching the goal |
 
-If the solver ever fails because a limit cannot be met, slack variables (limits that can bend at a
-large cost) are the planned fix.
+The state limits (speed, altitude, climb angle, goal cone) are **soft**: each may bend by a slack
+variable that costs $10^4$ per unit (plus its square). This is an exact penalty: when the limits can be
+met the slack is zero, and when the wind error or the lag has already pushed the plane onto a limit the
+solver still returns a plan instead of failing.
+
+### Simulated plane vs. MPC model
+
+The MPCs plan with the 4-state model above and the forecast wind. The simulated plane differs in two
+ways: it feels the true wind (forecast with errors), and its throttle and angle of attack follow the
+commands with first-order lags, standing in for the motor response and the pitch dynamics the
+point-mass model leaves out:
+
+```math
+\dot\delta_{t,act} = \frac{\delta_t - \delta_{t,act}}{\underbrace{\tau_t}_{0.2\ \text{s}}},
+\qquad
+\dot\alpha_{act} = \frac{\alpha - \alpha_{act}}{\underbrace{\tau_\alpha}_{0.3\ \text{s}}}
+```
+
+Both time constants are assumed. The simulator can turn the lag off to separate its effect.
+
+### Metrics: how a flight is scored
+
+The headline number is the **fair energy**: battery energy used, corrected for the stored energy
+gained or lost between start and finish, at the same exchange rate the energy MPC uses.
+
+```math
+E_{fair} = \underbrace{E_b}_{\text{battery used}} \;-\; \frac{\overbrace{E_{end} - E_{start}}^{\text{height and speed gained}}}{\underbrace{\eta_{ref}}_{\text{exchange rate}}}
+```
+
+Without it a controller could "save" battery by arriving lower or slower: the goal region has a 20 m
+radius, and 20 m of height is about 660 J, roughly 9% of a 1.5 km trip. Also reported for every flight:
+time, whether it reached the goal, final altitude error, time below $V_{min}$, throttle travel, solve
+time, solver failures and the largest slack ([`analysis/metrics.py`](../analysis/metrics.py)).
 
 ---
 
@@ -499,6 +589,10 @@ Three areas. Within this project we may only do the first part of the first one.
 | $\sigma_q$ for added errors $e_x,\ e_z$ | 0.5 m/s horizontal, 0.3 m/s vertical (to be swept) |
 | $\tau$ (all errors) | 30 s (to be swept) |
 | $\Delta t$, $N$ | 0.5 s, 20 |
+| Actuator lag $\tau_t,\ \tau_\alpha$ (simulated plane only) | 0.2 s, 0.3 s (assumed) |
+| Goal cone slope $c$, $V_{min}$ back-off | 0.1, 0.3 m/s |
+| $R = \mathrm{diag}(r_t, r_\alpha)$ (both MPCs) | 100, 20000 J per unit change squared |
+| Baseline $Q$ on $[z, V, \gamma]$ | 0.2, 50, 2000 J per unit error squared |
 
 **Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
 
@@ -517,7 +611,11 @@ Three areas. Within this project we may only do the first part of the first one.
 - $\lambda d_N$ plays the role of a terminal cost approximating the cost-to-go (energy for the rest of
   the trip), as in the course's receding-horizon theory.
 - The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
-  MPC step) and feels the true wind, so the MPC's 0.5 s RK4 forecast model is not an exact copy of it.
+  MPC step), feels the true wind and has actuator lag, so the MPC's 0.5 s RK4 forecast model is not an
+  exact copy of it.
+- Both controllers share the model, forecast, limits, goal cone, $R$, solver settings and start; the
+  baseline's weights were tuned with the same effort as the energy MPC's ($\eta_{ref}$, $N$, $\lambda$
+  update).
 
 </details>
 

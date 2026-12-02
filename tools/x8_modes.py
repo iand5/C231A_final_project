@@ -9,8 +9,8 @@ Run:  python tools/x8_modes.py
 """
 import numpy as np
 
-from energy_mpc.model import trim
-from energy_mpc.model.dynamics import f_np
+from flightlab.model import trim
+from flightlab.model.dynamics import f_np
 
 
 def linearize(V):

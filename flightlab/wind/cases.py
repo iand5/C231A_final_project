@@ -37,6 +37,18 @@ def tailwind(speed=8.0):
     return Case("tailwind", f"3. Steady {speed:g} m/s tailwind.", WindField(Uniform(wx=speed)))
 
 
+def headwind_light():
+    c = headwind(3.0)
+    c.name = "headwind_light"
+    return c
+
+
+def tailwind_light():
+    c = tailwind(4.0)
+    c.name = "tailwind_light"
+    return c
+
+
 def rising_air(strength=3.0, x_c=750.0, width=100.0):
     return Case("rising_air", f"4. Rising air up to {strength:g} m/s around x = {x_c:g} m.",
                 WindField(Bump(x_c, width, strength)))
@@ -59,8 +71,8 @@ def mixed():
                           Shear(gradient=0.01), Bump(500.0, 80.0, 2.0)))
 
 
-CASES = {f.__name__: f for f in [still_air, headwind, tailwind, rising_air, sinking_air,
-                                   goal_altitude, mixed]}
+CASES = {f.__name__: f for f in [still_air, headwind, headwind_light, tailwind, tailwind_light,
+                                   rising_air, sinking_air, goal_altitude, mixed]}
 NUMBERS = {1: "still_air", 2: "headwind", 3: "tailwind", 4: "rising_air", 5: "sinking_air",
            6: "goal_altitude"}
 

@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from energy_mpc.model import eta_ref, make_rk4_step, params as P, trim
-from energy_mpc.model.dynamics import battery_power_np, f_np
-from energy_mpc.wind import WindField
+from flightlab.model import eta_ref, make_rk4_step, params as P, trim
+from flightlab.model.dynamics import battery_power_np, f_np
+from flightlab.wind import WindField
 
 
 def f_reference(s, u, w, wdot):
