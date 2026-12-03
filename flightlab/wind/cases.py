@@ -28,7 +28,7 @@ class Case:
 def _uniform_goal(goal_dz, description):
     """Goal at Z_CRUISE + goal_dz; the description mentions the offset only when it is nonzero."""
     if goal_dz != 0.0:
-        description += f", goal {goal_dz:+g} m"
+        description = description.rstrip(".") + f", goal {goal_dz:+g} m."
     return description, (ROUTE_LENGTH, Z_CRUISE + goal_dz)
 
 

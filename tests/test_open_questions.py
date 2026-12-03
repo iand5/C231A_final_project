@@ -66,3 +66,5 @@ def test_goal_dz():
     assert cases.get("headwind").goal == (1500.0, 100.0)
     assert cases.get("headwind", goal_dz=-30.0).goal == (1500.0, 70.0)
     assert cases.get(3, goal_dz=30.0).goal == (1500.0, 130.0)
+    assert cases.get("headwind", goal_dz=-30.0).description.endswith("goal -30 m.")
+    assert "goal" not in cases.get("headwind").description
