@@ -1,0 +1,177 @@
+"""Shared helpers for the open-question scripts (q1 ... q6): a hashable `Flight` description, a
+cached/parallel runner, and the clean-pair savings summary.  Runs go to results/open_questions/."""
+import argparse
+import csv
+import re
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from energy_mpc.model import params as P
+
+ROOT = Path("results/open_questions")
+CASES = ("still_air", "headwind", "tailwind")
+FORECAST_WX = {"still_air": 0.0, "headwind": -6.0, "tailwind": 8.0}
+SEEDS = (1, 2, 3, 4, 5)
+QUICK_T_END = 40.0
+
+
+def _fmt(v):
+    return re.sub(r"[^A-Za-z0-9._=-]", "", f"{v:g}" if isinstance(v, float) else str(v))
+
+
+@dataclass(frozen=True)
+class Flight:
+    case: str
+    controller: str
+    seed: int | None = None
+    scale: float = 1.0
+    kind: str = "both"
+    tau: float = 30.0
+    lag: bool = True
+    t_end: float = 600.0
+    case_kwargs: tuple = ()          # sorted (key, value) pairs
+    controller_kwargs: tuple = ()
+    variant: str = ""                # plot/table label only; not part of the flight
+
+    @property
+    def perfect(self):
+        return self.seed is None or self.scale == 0
+
+    def label(self):
+        if self.perfect:
+            err = "perfect"
+        else:
+            err = f"seed{self.seed}_{self.kind}{_fmt(float(self.scale))}_tau{_fmt(float(self.tau))}"
+        parts = [self.controller, err, "lag" if self.lag else "nolag", f"t{_fmt(float(self.t_end))}"]
+        parts += [f"c-{k}={_fmt(v)}" for k, v in self.case_kwargs]
+        parts += [f"k-{k}={_fmt(v)}" for k, v in self.controller_kwargs]
+        return "_".join(parts)
+
+    def path(self):
+        return ROOT / "runs" / self.case / f"{self.label()}.npz"
+
+    def settings(self):
+        return {"case": self.case, "controller": self.controller, "seed": self.seed,
+                "scale": self.scale, "kind": self.kind, "tau": self.tau, "lag": self.lag,
+                "t_end": self.t_end, "case_kwargs": dict(self.case_kwargs),
+                "controller_kwargs": dict(self.controller_kwargs), "variant": self.variant}
+
+
+def load_log(f):
+    from energy_mpc.simulator import Log
+    return Log.load(f.path())
+
+
+def progress_active_fraction(log, dd_min=P.DD_MIN, tol=0.5):
+    """Fraction of MPC steps (far enough from the goal) where the planned progress gain sits at its
+    lower bound dd_min.  NaN if the controller recorded no gain_plan."""
+    c = log.ctrl or {}
+    if "gain_plan" not in c or "plan_S" not in c:
+        return float("nan")
+    gain = np.asarray(c["gain_plan"], float)
+    pos = np.asarray(c["plan_S"])[:, 0, :2]
+    d0 = np.hypot(log.goal[0] - pos[:, 0], log.goal[1] - pos[:, 1])
+    far = d0 > dd_min + P.R_G / 2
+    if not far.any():
+        return float("nan")
+    return float(np.mean(gain[far] <= dd_min + tol))
+
+
+def fly_one(f, fresh=False):
+    from analysis.metrics import metrics
+    from experiments.run_case import fly
+    if f.path().exists() and not fresh:
+        log = load_log(f)
+    else:
+        log = fly(f.case, f.controller, seed=f.seed, scale=f.scale, kind=f.kind, lag=f.lag,
+                  t_end=f.t_end, case_kwargs=dict(f.case_kwargs),
+                  controller_kwargs=dict(f.controller_kwargs), save=False, tau=f.tau)
+        f.path().parent.mkdir(parents=True, exist_ok=True)
+        log.save(f.path())
+    m = metrics(log)
+    return f.settings() | m | {"lambda mean [J/m]": m.get("lambda mean [J/m]", float("nan")),
+                               "progress active [-]": progress_active_fraction(log), "error": ""}
+
+
+def _worker(job):
+    f, fresh = job
+    try:
+        return fly_one(f, fresh)
+    except Exception as err:
+        return f.settings() | {"error": f"{type(err).__name__}: {err}"}
+
+
+def run_all(flights, workers=8, fresh=False):
+    flights = list(dict.fromkeys(flights))
+    print(f"{len(flights)} flights on {workers} workers", flush=True)
+    rows = [None] * len(flights)
+    with ProcessPoolExecutor(workers) as ex:
+        futs = {ex.submit(_worker, (f, fresh)): i for i, f in enumerate(flights)}
+        for n, fut in enumerate(as_completed(futs), 1):
+            i = futs[fut]
+            try:
+                rows[i] = fut.result()
+            except Exception as err:               # worker process died
+                rows[i] = flights[i].settings() | {"error": f"{type(err).__name__}: {err}"}
+            r = rows[i]
+            tail = f"ERROR {r['error']}" if r["error"] else \
+                f"{r['fair energy [J]']:.0f} J, {r['end']}"
+            print(f"[{n}/{len(flights)}] {flights[i].case} {flights[i].label()}: {tail}", flush=True)
+    print(f"{sum(bool(r['error']) for r in rows)} errors", flush=True)
+    return rows
+
+
+def failed(row):
+    return bool(row["error"] or not row["reached goal"] or not row["within limits"])
+
+
+def clean_savings(rows, group_by):
+    """Energy-vs-baseline saving per (group, variant), over seeds where both flights are clean."""
+    key = lambda r: (tuple(r[g] for g in group_by), r["variant"])
+    base = {}
+    for r in rows:
+        if r["controller"] == "baseline":
+            base[(key(r)[0], r["seed"])] = r
+    cells = {}
+    for r in rows:
+        if r["controller"] == "energy":
+            cells.setdefault(key(r), []).append(r)
+    out = []
+    for (grp, variant), ens in cells.items():
+        per_seed, nb, ne = {}, 0, 0
+        for e in ens:
+            b = base.get((grp, e["seed"]))
+            bf, ef = (b is None or failed(b)), failed(e)
+            nb += bf
+            ne += ef
+            if not bf and not ef:
+                per_seed[e["seed"]] = 100 * (b["fair energy [J]"] - e["fair energy [J]"]) \
+                    / b["fair energy [J]"]
+        vals = list(per_seed.values())
+        out.append(dict(zip(group_by, grp)) | {
+            "variant": variant, "pairs clean": len(vals),
+            "mean saving [%]": float(np.mean(vals)) if vals else float("nan"),
+            "savings per seed": per_seed, "baseline failures": nb, "energy failures": ne})
+    return out
+
+
+def write_table(rows, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, keys)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def parser(description):
+    ap = argparse.ArgumentParser(description=description)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--fresh", action="store_true", help="ignore cached flights")
+    ap.add_argument("--quick", action="store_true",
+                    help=f"smoke run: headwind, seed 1, t_end={QUICK_T_END:g} s")
+    return ap

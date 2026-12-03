@@ -68,3 +68,60 @@ def test_goal_dz():
     assert cases.get(3, goal_dz=30.0).goal == (1500.0, 130.0)
     assert cases.get("headwind", goal_dz=-30.0).description.endswith("goal -30 m.")
     assert "goal" not in cases.get("headwind").description
+
+
+# ---- Task 4: shared helper ----
+import re
+from dataclasses import replace
+from experiments.open_questions.common import (Flight, clean_savings, progress_active_fraction,
+                                               run_all)
+
+
+def _row(controller, seed, fair, reached=True, within=True):
+    return {"case": "headwind", "variant": "", "error": "", "controller": controller, "seed": seed,
+            "fair energy [J]": fair, "reached goal": reached, "within limits": within}
+
+
+def test_label_unique_per_setting():
+    base = Flight("headwind", "energy", seed=1)
+    variants = [replace(base, tau=10.0), replace(base, t_end=40.0), replace(base, scale=2.0),
+                replace(base, kind="scale"), replace(base, lag=False),
+                replace(base, case_kwargs=(("goal_dz", 30.0),)),
+                replace(base, controller_kwargs=(("eta_ref", 0.35),))]
+    labels = {f.label() for f in [base, *variants]}
+    assert len(labels) == 1 + len(variants)
+
+
+def test_label_ignores_variant():
+    base = Flight("headwind", "energy", seed=1)
+    assert replace(base, variant="x").label() == base.label()
+
+
+def test_label_is_safe_filename():
+    f = Flight("tailwind", "energy", seed=2, case_kwargs=(("goal_dz", -30.0),),
+               controller_kwargs=(("eta_ref", 0.35), ("update_lambda", False)))
+    assert re.fullmatch(r"[A-Za-z0-9._=-]+", f.label())
+
+
+def test_perfect_label():
+    assert "perfect" in Flight("headwind", "baseline").label()
+    assert Flight("headwind", "baseline", seed=3, scale=0.0).label() == Flight("headwind", "baseline").label()
+
+
+def test_clean_savings_counts_failures():
+    rows = [_row("baseline", 1, 1000), _row("energy", 1, 900),
+            _row("baseline", 2, 1000), _row("energy", 2, 800, reached=False),
+            _row("baseline", 3, 1000, within=False), _row("energy", 3, 950)]
+    (s,) = clean_savings(rows, ("case",))
+    assert s["pairs clean"] == 1 and s["mean saving [%]"] == pytest.approx(10.0)
+    assert s["energy failures"] == 1 and s["baseline failures"] == 1
+
+
+def test_progress_active_fraction_missing_keys():
+    log = _log(); log.ctrl = {"t": np.arange(3.0)}
+    assert np.isnan(progress_active_fraction(log))
+
+
+def test_run_all_survives_worker_error():
+    rows = run_all([Flight("no_such_case", "energy")], workers=1)
+    assert rows[0]["error"]
