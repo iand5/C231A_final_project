@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 
 
 def test_error_model_tau_passed_through():
@@ -182,3 +183,38 @@ def test_q1_fixed_forecast_lambda():
     from experiments.open_questions import q1_lambda as q1
     f = next(f for f in q1.flights() if f.case == "headwind" and f.variant == "fixed forecast")
     assert dict(f.controller_kwargs)["lam0"] == pytest.approx(9.2, abs=0.1)
+
+
+def test_q1_forecast_label_and_separate_groups():
+    from experiments.open_questions import q1_lambda as q1
+    from experiments.open_questions.common import clean_savings
+    assert q1.forecast_label({"seed": None, "scale": 1.0}) == "perfect"
+    assert q1.forecast_label({"seed": 1, "scale": 0}) == "perfect"
+    assert q1.forecast_label({"seed": 1, "scale": 1.0}) == "scale error"
+
+    def row(ctrl, seed, e, variant=""):
+        r = {"case": "headwind", "controller": ctrl, "seed": seed, "scale": 1.0, "variant": variant,
+             "error": "", "reached goal": True, "within limits": True, "fair energy [J]": e}
+        r["forecast"] = q1.forecast_label(r)
+        return r
+    rows = [row("baseline", None, 100.0), row("energy", None, 90.0, "updating"),
+            row("baseline", 1, 100.0), row("energy", 1, 80.0, "updating")]
+    sav = {s["forecast"]: s["mean saving [%]"] for s in clean_savings(rows, ("case", "forecast"))}
+    assert sav == {"perfect": pytest.approx(10.0), "scale error": pytest.approx(20.0)}
+
+
+def test_q1_oracle_flights(monkeypatch):
+    from types import SimpleNamespace
+    from experiments.open_questions import q1_lambda as q1
+    from energy_mpc.model.speed_to_fly import best_energy_per_meter
+    monkeypatch.setattr(q1, "load_log", lambda f: SimpleNamespace(
+        w=np.array([[-6.0, 0.0], [-4.0, 0.0]])))
+    base = lambda case, seed: {"case": case, "controller": "baseline", "seed": seed, "scale": 1.0,
+                               "kind": "scale", "tau": 30.0, "lag": True, "t_end": 600.0, "error": ""}
+    rows = [base("headwind", None), base("headwind", 2), base("still_air", None), base("tailwind", 3)]
+    out = q1.oracle_flights(rows)
+    assert [(f.case, f.seed) for f in out] == [("headwind", 2), ("tailwind", 3)]
+    assert all(f.variant == "oracle" and f.controller == "energy" for f in out)
+    kw = dict(out[0].controller_kwargs)
+    assert kw["update_lambda"] is False
+    assert kw["lam0"] == pytest.approx(float(best_energy_per_meter(-5.0)), abs=1e-3)

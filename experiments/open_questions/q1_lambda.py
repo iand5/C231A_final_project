@@ -51,6 +51,11 @@ def _flight_of(row):
                   t_end=row["t_end"])
 
 
+def forecast_label(row):
+    """Perfect forecast and forecast error are separate conditions; never pool them."""
+    return "perfect" if row["seed"] is None or row["scale"] == 0 else "scale error"
+
+
 def oracle_lambda(baseline_row):
     """Best lambda for the mean true wind of this flight (from its baseline log)."""
     return _lam(float(np.mean(load_log(_flight_of(baseline_row)).w[:, 0])))
@@ -106,11 +111,13 @@ def main(argv=None):
     rows = run_all(flights(args.quick), args.workers, args.fresh)
     base = [r for r in rows if r["controller"] == "baseline"]
     rows += run_all(oracle_flights(base, args.quick), args.workers, args.fresh)
+    for r in rows:
+        r["forecast"] = forecast_label(r)
     write_table(rows, OUT / "table.csv")
-    sav = clean_savings(rows, ("case", "kind"))
+    sav = clean_savings(rows, ("case", "forecast"))
     write_table(sav, OUT / "savings.csv")
     for s in sav:
-        print(f"{s['case']:10s} {s['variant']:15s} pairs {s['pairs clean']:2d}  "
+        print(f"{s['case']:10s} {s['forecast']:11s} {s['variant']:15s} pairs {s['pairs clean']:2d}  "
               f"saving {s['mean saving [%]']:6.2f} %  baseline fails {s['baseline failures']}  "
               f"energy fails {s['energy failures']}")
     plot_lambda(rows, OUT / "lambda.png")
