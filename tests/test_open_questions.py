@@ -360,3 +360,36 @@ def test_q6_savings_never_pool_perfect_and_error():
                                             "scale": scale, "tau": 30.0})
     sav = clean_savings(rows, ("case", "kind", "scale", "tau"))
     assert {s["scale"] for s in sav} == {0.0, 1.0}
+
+
+# ---- Task 9: Q5 cost vs metric ----
+def _q5_log(n=11, V=None, plan_x=None, with_plan=True):
+    t = np.arange(n) * 0.5
+    s = np.column_stack([10.0 * t, np.full(n, 100.0), np.full(n, 12.0) if V is None else V,
+                         np.zeros(n)])
+    ctrl = {}
+    if with_plan:
+        ctrl = {"t": t[:-1].copy(),
+                "plan_S": np.zeros((n - 1, 4, 4))}
+        ctrl["plan_S"][:, -1, 0] = np.linspace(0, 40, n - 1) if plan_x is None else plan_x
+    return Log(t=t, s=s, u=np.zeros((n, 2)), u_act=np.zeros((n, 2)), w=np.zeros((n, 2)),
+               q=np.zeros((n, 4)), P_b=np.zeros(n), E_b=np.arange(n) * 10.0,
+               goal=(25.0, 100.0), end="goal", ctrl=ctrl)
+
+
+def test_time_near_vmin():
+    from experiments.open_questions.q5_cost_metric import time_near_vmin
+    V = np.full(11, 12.0)
+    V[3:5] = 10.9          # 2 samples of 0.5 s -> 1.0 s
+    V[0] = 10.0            # row 0 is skipped
+    assert time_near_vmin(_q5_log(V=V)) == pytest.approx(1.0)
+    assert time_near_vmin(_q5_log()) == 0.0
+
+
+def test_energy_after_plan_passes_goal():
+    from experiments.open_questions.q5_cost_metric import energy_after_plan_passes_goal
+    log = _q5_log(plan_x=np.array([0, 5, 10, 20, 30, 30, 30, 30, 30, 30.0]))
+    # first plan end >= 25 is step 4 -> t = 2.0 -> index 4 -> E_b[-1] - E_b[4]
+    assert energy_after_plan_passes_goal(log) == pytest.approx(100.0 - 40.0)
+    assert energy_after_plan_passes_goal(_q5_log(plan_x=np.zeros(10))) == 0.0
+    assert np.isnan(energy_after_plan_passes_goal(_q5_log(with_plan=False)))
