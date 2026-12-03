@@ -218,3 +218,26 @@ def test_q1_oracle_flights(monkeypatch):
     kw = dict(out[0].controller_kwargs)
     assert kw["update_lambda"] is False
     assert kw["lam0"] == pytest.approx(float(best_energy_per_meter(-5.0)), abs=1e-3)
+
+
+# ---- Task 6: Q2 / Q3 flight lists ----
+def test_q2_flights():
+    from experiments.open_questions import q2_eta_ref as q2
+    fl = q2.flights()
+    assert len(fl) == 3 * 4
+    assert all(f.perfect for f in fl)
+    etas = {dict(f.controller_kwargs)["eta_ref"] for f in fl if f.controller == "energy"}
+    assert etas == {0.35, 0.45, 0.6}
+    assert len(q2.flights(quick=True)) == 4
+
+
+def test_q3_flights():
+    from experiments.open_questions import q3_window as q3
+    fl = q3.flights()
+    assert len(fl) == 3 * 2 * 3
+    assert all(f.perfect for f in fl)
+    for case in {f.case for f in fl}:
+        en = {dict(f.controller_kwargs)["N"] for f in fl if f.case == case and f.controller == "energy"}
+        for b in (f for f in fl if f.case == case and f.controller == "baseline"):
+            assert dict(b.controller_kwargs)["N"] in en
+    assert len(q3.flights(quick=True)) % 2 == 0
