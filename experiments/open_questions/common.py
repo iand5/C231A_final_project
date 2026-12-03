@@ -61,6 +61,20 @@ class Flight:
                 "t_end": self.t_end, "case_kwargs": dict(self.case_kwargs),
                 "controller_kwargs": dict(self.controller_kwargs), "variant": self.variant}
 
+    @classmethod
+    def from_row(cls, row):
+        """Rebuild the Flight from an in-memory row (as made by settings() / run_all): the inverse
+        of settings().  Kwargs may be dicts or (key, value) pairs; missing optional keys get the
+        defaults.  Values must already be Python types (not CSV strings)."""
+        kw = lambda v: tuple(sorted((v or {}).items() if isinstance(v, dict) else v or ()))
+        d = cls.__dataclass_fields__
+        get = lambda k: row.get(k, d[k].default)
+        return cls(case=row["case"], controller=row["controller"], seed=get("seed"),
+                   scale=get("scale"), kind=get("kind"), tau=get("tau"), lag=get("lag"),
+                   t_end=get("t_end"), case_kwargs=kw(row.get("case_kwargs")),
+                   controller_kwargs=kw(row.get("controller_kwargs")),
+                   variant=row.get("variant") or "")
+
 
 def load_log(f):
     from energy_mpc.simulator import Log

@@ -31,18 +31,11 @@ def flights(quick=False):
     return out
 
 
-def _flight_of(row):
-    return Flight(case=row["case"], controller=row["controller"], seed=row["seed"],
-                  scale=row["scale"], kind=row["kind"], tau=row["tau"], lag=row["lag"],
-                  t_end=row["t_end"], controller_kwargs=tuple(sorted(row["controller_kwargs"].items())),
-                  case_kwargs=tuple(sorted(row["case_kwargs"].items())))
-
-
 def add_columns(rows):
     for r in rows:
         if r["error"]:
             continue
-        log = load_log(_flight_of(r))
+        log = load_log(Flight.from_row(r))
         r["max |z - z_G| [m]"] = float(np.max(np.abs(log.s[:, 1] - log.goal[1])))
         eta = r["controller_kwargs"].get("eta_ref")
         r["fair energy at own eta [J]"] = (metrics(log, eta_ref=eta)["fair energy [J]"]
@@ -55,7 +48,7 @@ def plot_altitude(rows, path):
     for ax, case in zip(axes[0], cases):
         _style(ax)
         for i, r in enumerate(r for r in rows if r["case"] == case and not r["error"]):
-            log = load_log(_flight_of(r))
+            log = load_log(Flight.from_row(r))
             name = r["variant"] or "baseline"
             ax.plot(log.s[:, 0], log.s[:, 1], lw=1.4, label=name,
                     color=color("baseline") if r["controller"] == "baseline" else color(name, i))

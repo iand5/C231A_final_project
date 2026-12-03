@@ -53,12 +53,6 @@ def second_half_stats(log):
             "V oscillations, 2nd half": _count_crossings(V - V.mean(), OSC_BAND)}
 
 
-def _flight_of(row):
-    return Flight(case=row["case"], controller=row["controller"], seed=row["seed"],
-                  scale=row["scale"], kind=row["kind"], tau=row["tau"], lag=row["lag"],
-                  t_end=row["t_end"])
-
-
 def plot_stability(rows, path):
     cases = [c for c in CASES if any(r["case"] == c for r in rows)]
     fig, axes = plt.subplots(2, len(cases), figsize=(4.8 * len(cases), 5.6), squeeze=False, sharex="col")
@@ -68,7 +62,7 @@ def plot_stability(rows, path):
         for r in rows:
             if r["case"] != case or r["error"]:
                 continue
-            log = load_log(_flight_of(r))
+            log = load_log(Flight.from_row(r))
             kw = dict(color=color(r["controller"]), ls="-" if r["lag"] else "--", lw=1.2,
                       label=f"{r['controller']}, lag {'on' if r['lag'] else 'off'}")
             axes[0][j].plot(log.t, log.s[:, 2], **kw)
@@ -89,7 +83,7 @@ def main(argv=None):
     rows = run_all(flights(args.quick), args.workers, args.fresh)
     for r in rows:
         if not r["error"]:
-            r.update(second_half_stats(load_log(_flight_of(r))))
+            r.update(second_half_stats(load_log(Flight.from_row(r))))
     write_table(rows, OUT / "table.csv")
     sav = clean_savings(rows, ("case", "lag"))
     write_table(sav, OUT / "savings.csv")

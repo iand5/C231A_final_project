@@ -38,13 +38,6 @@ def forecast_label(row):
     return "perfect" if row["seed"] is None or row["scale"] == 0 else "error"
 
 
-def _flight_of(row):
-    return Flight(case=row["case"], controller=row["controller"], seed=row["seed"],
-                  scale=row["scale"], kind=row["kind"], tau=row["tau"], lag=row["lag"],
-                  t_end=row["t_end"], case_kwargs=tuple(sorted(row["case_kwargs"].items())),
-                  controller_kwargs=tuple(sorted(row["controller_kwargs"].items())))
-
-
 def reach_counts(rows):
     """{(case, goal_dz, forecast, controller): (flights that reached the goal within limits, flights)}"""
     out = {}
@@ -66,7 +59,7 @@ def plot_altitude(rows, path):
             for r in rows:
                 if r["case"] != case or r["goal_dz"] != dz or r["error"]:
                     continue
-                log = load_log(_flight_of(r))
+                log = load_log(Flight.from_row(r))
                 perfect = r["forecast"] == "perfect"
                 ax.plot(log.s[:, 0], log.s[:, 1], color=color(r["controller"]),
                         lw=1.6 if perfect else 0.7, alpha=1.0 if perfect else 0.6,

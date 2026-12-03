@@ -45,12 +45,6 @@ def flights(quick=False):
     return out
 
 
-def _flight_of(row):
-    return Flight(case=row["case"], controller=row["controller"], seed=row["seed"],
-                  scale=row["scale"], kind=row["kind"], tau=row["tau"], lag=row["lag"],
-                  t_end=row["t_end"])
-
-
 def forecast_label(row):
     """Perfect forecast and forecast error are separate conditions; never pool them."""
     return "perfect" if row["seed"] is None or row["scale"] == 0 else "scale error"
@@ -58,7 +52,7 @@ def forecast_label(row):
 
 def oracle_lambda(baseline_row):
     """Best lambda for the mean true wind of this flight (from its baseline log)."""
-    return _lam(float(np.mean(load_log(_flight_of(baseline_row)).w[:, 0])))
+    return _lam(float(np.mean(load_log(Flight.from_row(baseline_row)).w[:, 0])))
 
 
 def oracle_flights(baseline_rows, quick=False):
@@ -83,7 +77,7 @@ def plot_lambda(rows, path):
     for ax, case in zip(axes[0], cases):
         _style(ax)
         for r in (r for r in ens if r["case"] == case):
-            log = load_log(_flight_of(r))
+            log = load_log(Flight.from_row(r))
             c = log.ctrl or {}
             if "lambda" not in c or "t" not in c:
                 continue

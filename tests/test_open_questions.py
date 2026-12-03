@@ -393,3 +393,18 @@ def test_energy_after_plan_passes_goal():
     assert energy_after_plan_passes_goal(log) == pytest.approx(100.0 - 40.0)
     assert energy_after_plan_passes_goal(_q5_log(plan_x=np.zeros(10))) == 0.0
     assert np.isnan(energy_after_plan_passes_goal(_q5_log(with_plan=False)))
+
+
+# ---- final review: one shared row -> Flight rebuild ----
+@pytest.mark.parametrize("f", [
+    Flight("tailwind", "energy", seed=2, scale=2.0, kind="added", tau=120.0, lag=False, t_end=40.0,
+           case_kwargs=(("goal_dz", -30.0),),
+           controller_kwargs=(("eta_ref", 0.35), ("update_lambda", False)), variant="eta 0.35"),
+    Flight("headwind", "baseline", seed=None, tau=10.0, case_kwargs=(("goal_dz", 30.0),),
+           variant="perfect"),
+    Flight("still_air", "energy", controller_kwargs=(("N", 40),), variant="N 40"),
+])
+def test_flight_from_row_round_trip(f):
+    row = f.settings() | {"variant": f.variant, "fair energy [J]": 1.0, "error": ""}
+    g = Flight.from_row(row)
+    assert g == f and g.path() == f.path()

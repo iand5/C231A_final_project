@@ -53,14 +53,16 @@ def _kw(text):
 
 
 def _flight_of(row):
+    """Flight for a CSV row: parse the strings, then rebuild with Flight.from_row."""
     seed = row["seed"]
-    return Flight(case=row["case"], controller=row["controller"],
-                  seed=None if seed in ("", None) else int(float(seed)),
-                  scale=float(row["scale"]), kind=row["kind"], tau=float(row["tau"]),
-                  lag=str(row["lag"]) == "True", t_end=float(row["t_end"]),
-                  case_kwargs=_kw(row.get("case_kwargs")),
-                  controller_kwargs=_kw(row.get("controller_kwargs")),
-                  variant=row.get("variant") or "")
+    return Flight.from_row({
+        "case": row["case"], "controller": row["controller"],
+        "seed": None if seed in ("", None) else int(float(seed)),
+        "scale": float(row["scale"]), "kind": row["kind"], "tau": float(row["tau"]),
+        "lag": str(row["lag"]) == "True", "t_end": float(row["t_end"]),
+        "case_kwargs": _kw(row.get("case_kwargs")),
+        "controller_kwargs": _kw(row.get("controller_kwargs")),
+        "variant": row.get("variant") or ""})
 
 
 def read_table(name):
