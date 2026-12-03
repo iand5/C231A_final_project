@@ -165,3 +165,20 @@ def test_clean_savings_duplicate_baseline_raises():
 def test_clean_savings_energy_without_baseline():
     (s,) = clean_savings([_row("energy", 1, 900)], ("case",))
     assert s["pairs clean"] == 0 and s["baseline failures"] == 1 and s["energy failures"] == 0
+
+
+# ---- Task 5: Q1 flight lists ----
+def test_q1_flights():
+    from experiments.open_questions import q1_lambda as q1
+    fl = q1.flights()
+    assert len(fl) == 2 * 6 * 4 + 1 * 4                 # still air: perfect only
+    assert not any(f.case == "still_air" and f.seed is not None for f in fl)
+    assert {f.variant for f in fl if f.controller == "energy"} == {"updating", "fixed 5.11", "fixed forecast"}
+    assert all(f.kind == "scale" for f in fl if f.seed is not None)
+    assert len(q1.flights(quick=True)) == 4 * 2      # headwind: perfect + seed 1
+
+
+def test_q1_fixed_forecast_lambda():
+    from experiments.open_questions import q1_lambda as q1
+    f = next(f for f in q1.flights() if f.case == "headwind" and f.variant == "fixed forecast")
+    assert dict(f.controller_kwargs)["lam0"] == pytest.approx(9.2, abs=0.1)
