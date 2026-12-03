@@ -15,7 +15,9 @@
 - Branch `eric/uniform-wind-tests` (off `controllers`). Do not modify Ian's files beyond the additive changes in Tasks 1-3.
 - Python env: `C:\Users\leema\AppData\Local\Temp\claude\cae0c8e39d7d0703\fef7f972-9097-4450-91f1-0db97e06bf22\scratchpad\venv` (written `$PY` below). casadi must be 3.6.7 (3.8.2's IPOPT DLL is blocked on this machine). Run everything from the repo root with `$PY -m ...`.
 - Cases: `still_air`, `headwind` (6 m/s), `tailwind` (8 m/s). Actuator lag on unless stated.
-- Errors: `ErrorModel` defaults (σ_ε = 0.2, σ_e = 0.5/0.3 m/s), τ = 30 s, seeds 1-5.
+- Errors: `ErrorModel` defaults (σ_ε = 0.2, σ_e = 0.5/0.3 m/s), τ = 30 s, seeds 1-5 (Q4: seeds 1-3).
+- **No still-air scale-only flights.** The scale error multiplies the forecast wind, which is zero in still air, so such flights are identical to the perfect-forecast flight. Q1 flies still air with a perfect forecast only; Q6 flies still air with kinds "added" and "both" only. (Added error still applies in still air, so those stay.)
+- If the scratchpad venv above no longer exists, create `.venv` in the repo root (git-ignored): `python -m venv .venv`, then `pip install numpy scipy matplotlib casadi==3.6.7 pytest` and `pip install -e .` (skip `requirements.txt`: its Jupyter fails on Windows long paths).
 - A flight **fails** if it did not reach the goal or is not `within limits`. `within limits` = no limit exceeded continuously for longer than one control step, `P.DT` = 0.5 s. Limits: `Z_MIN` 20 m, `Z_MAX` 300 m, `|γ| ≤ GAMMA_MAX` (30°), `V ≥ V_MIN` (10.6 m/s).
 - Savings are computed only over pairs where both flights are clean; failures per controller are always shown. Pairs are never dropped silently.
 - Reference values (forecast wind → λ table): headwind 9.2 J/m, still air 5.1 J/m, tailwind 3.0 J/m; use `best_energy_per_meter(wx)` rather than hard-coding.
@@ -203,7 +205,7 @@ def test_run_all_survives_worker_error():
 - Consumes: Task 4. `best_energy_per_meter(wx)`.
 - Produces: `flights(quick=False) -> list[Flight]` (phase 1), `oracle_flights(baseline_rows, quick=False) -> list[Flight]` (phase 2), `main(argv=None)`.
 
-Phase 1, for each case and each error setting in {perfect, scale-only seeds 1-5}: baseline; energy `variant="updating"`; energy `variant="fixed 5.11"` (`update_lambda=False, lam0=5.11`); energy `variant="fixed forecast"` (`update_lambda=False, lam0=best_energy_per_meter(FORECAST_WX[case])`). Phase 2: energy `variant="oracle"` with `lam0` = `best_energy_per_meter(mean(log.w[:, 0]))` from the matching baseline flight (same case, seed), `update_lambda=False`.
+Phase 1, for each case and each error setting in {perfect, scale-only seeds 1-5} (still air: perfect only): baseline; energy `variant="updating"`; energy `variant="fixed 5.11"` (`update_lambda=False, lam0=5.11`); energy `variant="fixed forecast"` (`update_lambda=False, lam0=best_energy_per_meter(FORECAST_WX[case])`). Phase 2: energy `variant="oracle"` with `lam0` = `best_energy_per_meter(mean(log.w[:, 0]))` from the matching baseline flight (same case, seed), `update_lambda=False`; only for the scale-error flights of headwind and tailwind (10 flights; with a perfect forecast the oracle equals "fixed forecast").
 
 Outputs in `results/open_questions/q1/`: `table.csv` (all rows), `savings.csv` (`clean_savings(rows, ("case", "kind"))`), `lambda.png` (λ vs time for `updating`, one panel per case; dashed lines at the forecast value and, for scale-error runs, the oracle value; one thin line per seed).
 
@@ -212,7 +214,8 @@ Outputs in `results/open_questions/q1/`: `table.csv` (all rows), `savings.csv` (
 ```python
 def test_q1_flights():
     fl = q1.flights()
-    assert len(fl) == 3 * 6 * 4
+    assert len(fl) == 2 * 6 * 4 + 1 * 4                 # still air: perfect only
+    assert not any(f.case == "still_air" and f.seed is not None for f in fl)
     assert {f.variant for f in fl if f.controller == "energy"} == {"updating", "fixed 5.11", "fixed forecast"}
     assert all(f.kind == "scale" for f in fl if f.seed is not None)
     assert len(q1.flights(quick=True)) == 4 * 2      # headwind: perfect + seed 1
@@ -244,20 +247,20 @@ def test_q1_fixed_forecast_lambda():
 
 **Files:** Create `q4_goal.py`, `q7_stability.py`; Test `tests/test_open_questions.py`
 
-- Q4: each case × `goal_dz` ∈ {+30, −30} × {perfect, errors kind "both" seeds 1-5} × both controllers. Table columns already in metrics (`reached goal`, `final distance to goal [m]`, `final altitude error [m]`, `within limits`). Figure: altitude vs x, one panel per (case, goal_dz).
+- Q4: each case × `goal_dz` ∈ {+30, −30} × {perfect, errors kind "both" seeds 1-3} × both controllers (3 seeds: the question is mostly yes/no). Table columns already in metrics (`reached goal`, `final distance to goal [m]`, `final altitude error [m]`, `within limits`). Figure: altitude vs x, one panel per (case, goal_dz).
 - Q7: perfect forecast, each case × lag ∈ {True, False} × both controllers. Extra columns over the second half of each flight's time: `"std V, 2nd half [m/s]"`, `"std z, 2nd half [m]"`, `"V oscillations, 2nd half"` (method: builder's call; state it in the module docstring). Figure: V and z vs time.
 
-- [ ] **Step 1: Failing tests** — `len(q4.flights()) == 3 * 2 * 6 * 2`; `len(q7.flights()) == 3 * 2 * 2`; `q7.second_half_stats(log)` on a synthetic log with constant V and z returns zeros.
+- [ ] **Step 1: Failing tests** — `len(q4.flights()) == 3 * 2 * 4 * 2`; `len(q7.flights()) == 3 * 2 * 2`; `q7.second_half_stats(log)` on a synthetic log with constant V and z returns zeros.
 - [ ] **Steps 2-4:** fail, implement, pass. **Step 5:** smoke both `--quick`. **Step 6: Commit** `"Q4 and Q7 scripts: goal reliability and stability"`
 
 ### Task 8: Q6 — forecast error
 
 **Files:** Create `q6_forecast_error.py`; Test `tests/test_open_questions.py`
 
-- Flights: each case × kind ∈ {scale, added, both} × scale ∈ {0.5, 1, 2} × seeds 1-5 × both controllers; plus perfect (scale 0) once per case × controller; plus τ ∈ {10, 120} for kind "both", scale 1, seeds 1-5 (τ = 30 is already in the main grid).
+- Flights: each case × kind ∈ {scale, added, both} (still air: added and both only) × scale ∈ {0.5, 1, 2} × seeds 1-5 × both controllers; plus perfect (scale 0) once per case × controller; plus τ ∈ {10, 120} for kind "both", scale 1, seeds 1-5 (τ = 30 is already in the main grid).
 - Outputs: `table.csv`; `savings.csv` = `clean_savings(rows, ("case", "kind", "scale", "tau"))`; `saving_vs_error.png` (one panel per case, a line per kind, dots per seed, x = error scale, failures annotated); `saving_vs_tau.png`.
 
-- [ ] **Step 1: Failing test** — `len(q6.flights()) == 3*3*3*5*2 + 3*2 + 3*2*5*2` (= 270 + 6 + 60 = 336); no duplicate labels.
+- [ ] **Step 1: Failing test** — `len(q6.flights()) == 2*3*3*5*2 + 1*2*3*5*2 + 3*2 + 3*2*5*2` (= 180 + 60 + 6 + 60 = 306); no duplicate labels; no still-air flight with kind "scale" and scale > 0.
 - [ ] **Steps 2-4:** fail, implement, pass. **Step 5:** smoke `--quick`. **Step 6: Commit** `"Q6 script: forecast-error and tau sweep"`
 
 ### Task 9: Q5 — does the cost match the metric?
