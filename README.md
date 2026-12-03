@@ -22,6 +22,8 @@ wind whose forecast is wrong.
                            wind-optimized baselines), energy.py
       estimator.py         wind estimator, stretch goal (to come)
     experiments/           run_case.py (one case: fly, metrics, plot, animation), sweep.py (case 7)
+      open_questions/      one script per open question in uniform wind (q1_lambda.py ... q7_stability.py);
+                           findings in docs/open_questions_uniform_wind.md
     analysis/              metrics.py (fair energy etc.), plots.py (one flight, the sweep),
                            animate.py (gif / mp4 of a flight)
     tests/                 pytest checks of model, wind, simulator and controllers
