@@ -46,8 +46,12 @@ with the script for that question. To rerun one question from the repo root:
 
     python -m experiments.open_questions.q1_lambda --workers 12        # add --fresh to ignore the cache
 
-Q5 flies nothing; it reads the Q1, Q2 and Q6 tables and logs, so run those first. The full set
-(about 600 flights) ran on 12/3 with 0 errors (`results/open_questions/full_run.log`).
+Use `--fresh` after any change under `energy_mpc/`: the cache key covers the flight settings, not the
+code, so without it the old logs are reused. Q5 flies nothing; it reads the Q1, Q2 and Q6 tables and
+logs, so run those first. The full set ran on 12/3 with 0 errors (`results/open_questions/full_run.log`):
+the scripts requested 458 runs (52 + 10 + 12 + 18 + 48 + 12 + 306), and fewer were actually flown
+because runs shared between scripts are read from the cache (`runs/` holds 423 distinct full-length
+flights).
 
 **The yardstick.** Steady horizontal wind only changes ground speed, so the best flight is "hold
 altitude at the best-range speed for that wind". The baseline already does this for the forecast wind.
@@ -62,10 +66,10 @@ energy MPC should be as blind to the error as the baseline.
 |---|---|---|---|
 | 1 | Does the λ update work? | Yes, it reaches its plateau within 1 s. But the plateau depends only on the forecast, never on the true wind. | Confirmed |
 | 2 | Sensitivity to η_ref | Strong. 0.35 climbs over 100 m and breaks the climb-angle limit; 0.6 dives (to 20 m in the headwind). Even 0.45 climbs 41 m in the headwind. | Not confirmed (expected level flight) |
-| 3 | Is a 10 s window long enough? | Yes. 10 s (N = 20) was the best of N = 10, 20, 40 in all three cases. | Confirmed |
+| 3 | Is a 10 s window long enough? | Yes. N = 20 (10 s) and N = 40 tie in still air and the tailwind; in the headwind N = 20 is 1% better. N = 10 is the worst in all three. | Confirmed |
 | 4 | Does it reach the goal reliably? | All 48 flights reached the goal. 5 energy and 2 baseline flights broke a limit on the way. | Confirmed for reaching; limits are a problem |
 | 5 | Does the cost match the metric? | The pricing matches, but battery and fair energy differ by up to 16% on average for the energy MPC because it trades height. It ends at the edge of the goal cone and often flies near V_min. | Partly (expected battery ≈ fair) |
-| 6 | How much forecast error can it handle? | No saving at any error size. In the headwind a small, consistent loss (1.1-2.4% in 9 of the 11 headwind error rows; the other two are size-2 rows with few clean pairs) that does not grow with error size, the same as with a perfect forecast (−1.40%). The energy MPC fails more often: 39 of 153 flights against 22 for the baseline. | Confirmed, plus more failures |
+| 6 | How much forecast error can it handle? | No saving at any error size. In the headwind a small, consistent loss (1.1-2.4% in 9 of the 11 headwind error rows; the other two are size-2 rows with few clean pairs) that does not grow with error size, the same as with a perfect forecast (−1.40%). The energy MPC fails more often: 39 of 153 flights against 22 for the baseline with the 0.5 s breach tolerance (19 vs 9 at 1 s, 3 vs 0 at 2 s; most failures are V_min dips of 0.5-2 s). | Confirmed, plus more failures |
 | 7 | Does it stay stable? | No oscillation in either controller, with or without lag. | Confirmed |
 
 ---
@@ -126,7 +130,8 @@ sooner than the updating version on every seed (snippet B), which leaves more ma
 
 **Answer.** The update does its job in one sense: λ gets from the 5.11 start to the right level
 almost at once. Holding the still-air value instead costs 8.9% in the headwind with a perfect forecast
-and 13.2% with scale errors, because the plane flies too slowly (236 s instead of 168 s). But updating
+and 13.2% with scale errors, because the plane flies too slowly (236.5 s with a perfect forecast, against 172.3 s for the updating
+version and 168.3 s for the baseline). But updating
 is no better than simply fixing λ at the forecast value (−1.43% vs −1.41% with errors), and even the
 oracle, which knows each flight's real mean wind, only gets −1.38%. All three lose about the same
 1.4% in the headwind as the updating version does with a perfect forecast (−1.40%). Knowing the true mean wind is worth
@@ -211,9 +216,10 @@ perfect forecast, both controllers at the same N.
 The baseline's fair energy is the same at every N (7559, 13616, 4506 J). All 18 flights reached the
 goal within limits. The energy MPC at N = 40 in still air had one solver failure.
 
-**Answer.** 10 s is long enough. N = 20 gave the lowest energy-MPC fair energy in all three cases, and
-the energy MPC never beats the baseline by more than 0.34% at any N. N = 10 is worst (it climbs higher
-in still air and the headwind). Mean solve time for the energy MPC grows with N in every case (1.3-2.6× per
+**Answer.** 10 s is long enough. N = 20 and N = 40 tie in still air (7571 vs 7587 J, 0.2%) and the
+tailwind (4491 vs 4493 J, 0.04%); in the headwind N = 20 is 1.0% lower (13806 vs 13943 J). N = 10 is
+the worst in every case: 1.2% above N = 20 in still air and 1.8% in the headwind (it climbs higher
+there), only 0.5% in the tailwind. The energy MPC never beats the baseline by more than 0.34% at any N. Mean solve time for the energy MPC grows with N in every case (1.3-2.6× per
 doubling of N). Treat timings as rough: flights ran 12 at a time, and the identical still-air N = 20 energy
 flight logged a mean of 40.6 ms in Q1 and 63.7 ms here. The max solve times do not follow a clear
 pattern for the same reason.
@@ -281,7 +287,7 @@ flight, with the line battery = fair.
 **Result** (`results/open_questions/q5/table.csv`, distinct flights, default controllers only:
 energy MPC flights with extra settings such as fixed λ or other η_ref, whose labels contain `_k-`, are
 left out). The flight counts below add up to 306; the other 45 of the 351 are those left-out energy
-variants. "Error" here is every Q6 error setting (all kinds, sizes and τ), seeds 1-5:
+variants. "Error" here is every Q6 error setting (all kinds, sizes and τ), seeds 1-5. Every cell is printed by snippet G:
 
 | Controller | case | forecast | flights | mean \|battery − fair\| / fair | mean time near V_min [s] | mean energy after plan passes goal [J] |
 |---|---|---|---|---|---|---|
@@ -300,7 +306,8 @@ variants. "Error" here is every Q6 error setting (all kinds, sizes and τ), seed
 
 **Answer.**
 
-- *Battery vs fair.* For the baseline they are within about 3%. For the energy MPC they differ by
+- *Battery vs fair.* For the baseline they are within about 3% on average (single flights reach 11.1%
+  in still air with errors and 8.0% in the tailwind; snippet G). For the energy MPC they differ by
   0.7-16% on average depending on the case (the 16% upper end is the tailwind perfect-forecast row;
   up to 49% for one tailwind error flight), because it uses height as a store (Q2). The tailwind
   perfect flight is the clearest case: battery 3790 J, fair 4491 J, because it ended 7.8 m
@@ -361,7 +368,8 @@ baseline / energy). Perfect forecast: still air −0.17, headwind −1.40, tailw
 
 In the headwind the sign is consistent: the mean is negative in 7 of the 9 error-size rows (−1.43% to
 −2.04%) and in both τ rows (−1.14%, −2.43%), close to the perfect-forecast −1.40%, with no trend in
-error size. The two positive headwind rows are size 2, kind "scale" (+0.32%) and "both" (+0.77%), each
+error size. These rows are not independent evidence: every error row reuses seeds 1-5, so the same
+five wind histories recur; the deterministic perfect-forecast −1.40% is the anchor. The two positive headwind rows are size 2, kind "scale" (+0.32%) and "both" (+0.77%), each
 from 3-4 pairs after 1-2 energy-MPC failures were dropped. Single seeds spread widely around these
 means (headwind, kind "both", size 1, τ = 30 s: −4.38% to +0.58%, snippet C), so differences of 1-2%
 between rows are within seed-to-seed noise, but the headwind's overall sign is not. In still air and
@@ -371,7 +379,18 @@ few pairs: still air, size 2, seed 4 at −19.5% (the energy MPC climbed to 139 
 only 3495 J), and tailwind added size 2 at +2.60% from 3 pairs.
 
 **Failures.** Out of 153 flights each, the baseline failed 22 and the energy MPC 39. Every flight
-reached the goal; all failures are limit breaches. (These counts take the table as it is, so the
+reached the goal; all failures are limit breaches. These counts depend strongly on the breach
+tolerance. Recounting from the `longest limit breach [s]` column (snippet H):
+
+| breach must last longer than | baseline failures | energy MPC failures |
+|---|---|---|
+| 0.5 s (used throughout) | 22 | 39 |
+| 1.0 s | 9 | 19 |
+| 2.0 s | 0 | 3 |
+
+Most failures are airspeed dips below V_min lasting 0.5-2 s: all 22 of the baseline's and 32 of the
+energy MPC's 39. Only the three seed-2 dives at size 2 (still air "added" and "both", headwind
+"both") breach a limit for more than 2 s. (These counts take the table as it is, so the
 still-air "added" and "both" flights count twice: 2 of the energy MPC's 5 still-air failures are
 repeats.)
 
@@ -386,7 +405,8 @@ repeats.)
 - The tailwind problem is shared: at scale error size 1 both controllers fail 4 of 5, at size 2 both
   fail 5 of 5. In the tailwind the best-range speed (11.2 m/s) is only 0.6 m/s above V_min, so gusts in
   the true wind push the airspeed under it. Some baseline breaches are just over the 0.5 s tolerance
-  (longest 0.52-0.56 s at scale size 1), so the tailwind failure counts are sensitive to that choice.
+  (longest 0.52-0.56 s at scale size 1), and at a 2 s tolerance the baseline would not fail at all
+  (table above).
 
 **λ under error.** Across all 153 energy-MPC flights of Q6 the λ plateau (same method as Q1, snippet D) stays at
 8.848-8.902 J/m in the headwind, 4.958-4.994 in still air and 2.957-2.979 in the tailwind, while the
@@ -406,7 +426,10 @@ margin when the true wind differs from the plan.
 
 **vs prediction: confirmed** (no saving at any size, the headwind loss unchanged from the perfect
 forecast, λ fixed by the forecast). Not predicted: the
-energy MPC fails almost twice as often as the baseline, and both fail in the tailwind at size ≥ 1.
+energy MPC fails almost twice as often as the baseline (at the 0.5 s tolerance), and in the tailwind
+both fail in 3-5 of 5 flights when the error has a scale part (kinds "scale" and "both") at size ≥ 1,
+and with τ = 10 s. With added error only, or with τ = 120 s, the baseline never fails in the tailwind
+(the energy MPC fails 2 of 5 only at added size 2).
 
 ## Q7. Does it stay stable?
 
@@ -475,8 +498,9 @@ horizontal tests.
   and come back down (Q2, Q7). The fair-energy cost of this is part of its −1.4% there.
 - *Tailwind airspeed margin.* Both controllers break V_min in gusty tailwind (Q1, Q4, Q6). The energy
   MPC plans at V_min + 0.3 m/s and the baseline's reference is only 0.6 m/s above V_min. A bigger
-  margin would change the tailwind failure counts, and so would the 0.5 s breach tolerance (several
-  breaches last 0.52-0.56 s), which the team should agree on.
+  margin would change the tailwind failure counts, and so would the 0.5 s breach tolerance, which the
+  team should agree on: most failures are V_min dips of 0.5-2 s, and at 1 s the Q6 counts drop from
+  39 / 22 (energy / baseline) to 19 / 9, at 2 s to 3 / 0.
 - *Large errors.* At twice the default errors (kinds "added" and "both") the energy MPC (seed 2) dives
   to the 20 m floor in both still air and headwind; the baseline does not.
 
@@ -508,20 +532,20 @@ for case in ("still_air", "headwind", "tailwind"):
         rise = t[(t > 20) & (lam > 1.02 * p)]
         wx = np.mean(log.w[:, 0])
         print(f"{case} seed={s} wx={wx:.2f} table={bepm(wx):.3f} plateau={p:.3f} "
-              f"settle={settle:.1f} rise={rise[0] if len(rise) else '-'} final={lam[-1]:.3f}")
+              f"settle={settle:.1f} rise={f'{rise[0]:.1f}' if len(rise) else '-'} final={lam[-1]:.3f}")
 ```
 
 ```
 still_air seed=None wx=0.00 table=5.107 plateau=4.961 settle=0.5 rise=- final=4.960
-headwind seed=None wx=-6.00 table=9.162 plateau=8.851 settle=1.0 rise=133.4999999999945 final=9.404
-headwind seed=1 wx=-5.58 table=8.760 plateau=8.854 settle=1.0 rise=129.9999999999927 final=9.358
-headwind seed=2 wx=-5.82 table=8.985 plateau=8.853 settle=1.0 rise=134.499999999995 final=9.343
-headwind seed=3 wx=-6.48 table=9.699 plateau=8.853 settle=1.0 rise=142.4999999999991 final=9.474
-headwind seed=4 wx=-5.74 table=8.912 plateau=8.851 settle=1.0 rise=129.49999999999244 final=9.480
-headwind seed=5 wx=-6.26 table=9.457 plateau=8.852 settle=1.0 rise=127.49999999999177 final=9.217
+headwind seed=None wx=-6.00 table=9.162 plateau=8.851 settle=1.0 rise=133.5 final=9.404
+headwind seed=1 wx=-5.58 table=8.760 plateau=8.854 settle=1.0 rise=130.0 final=9.358
+headwind seed=2 wx=-5.82 table=8.985 plateau=8.853 settle=1.0 rise=134.5 final=9.343
+headwind seed=3 wx=-6.48 table=9.699 plateau=8.853 settle=1.0 rise=142.5 final=9.474
+headwind seed=4 wx=-5.74 table=8.912 plateau=8.851 settle=1.0 rise=129.5 final=9.480
+headwind seed=5 wx=-6.26 table=9.457 plateau=8.852 settle=1.0 rise=127.5 final=9.217
 tailwind seed=None wx=8.00 table=3.039 plateau=2.960 settle=1.0 rise=- final=2.996
-tailwind seed=1 wx=7.95 table=3.047 plateau=2.958 settle=1.0 rise=66.00000000000401 final=2.969
-tailwind seed=2 wx=7.90 table=3.056 plateau=2.962 settle=1.0 rise=60.50000000000386 final=2.940
+tailwind seed=1 wx=7.95 table=3.047 plateau=2.958 settle=1.0 rise=66.0 final=2.969
+tailwind seed=2 wx=7.90 table=3.056 plateau=2.962 settle=1.0 rise=60.5 final=2.940
 tailwind seed=3 wx=8.75 table=2.926 plateau=2.963 settle=12.0 rise=- final=2.973
 tailwind seed=4 wx=7.71 table=3.088 plateau=2.967 settle=0.5 rise=- final=2.958
 tailwind seed=5 wx=7.30 table=3.155 plateau=2.957 settle=1.0 rise=- final=2.980
@@ -638,9 +662,10 @@ tailwind energy both 1.0 120.0 seed 2 alt 51-100 max|g| 31
 Whether each of these counts as a failure (breach longer than 0.5 s) is in the `within limits` column;
 all except the tailwind τ = 120 s flight failed.
 
-**G. Q5 distinct flights and the per-row counts** (de-duplication key: (`case`, `label`)).
-Prints rows, distinct flights, default-controller flights, and the count per
-(controller, case, perfect forecast?).
+**G. Q5 distinct flights, per-row counts and the Q5 table** (de-duplication key: (`case`, `label`)).
+Prints rows, distinct flights, default-controller flights and the count per (controller, case,
+perfect forecast?); then, per row of the Q5 table, the flight count, mean (and max) of
+|battery − fair| / fair, mean time near V_min and mean energy after the plan passes the goal.
 
 ```python
 import csv, collections
@@ -648,8 +673,59 @@ rows = list(csv.DictReader(open("results/open_questions/q5/table.csv")))
 uniq = {(r["case"], r["label"]): r for r in rows}
 n = collections.Counter((r["controller"], c, "perfect" in l) for (c, l), r in uniq.items() if "_k-" not in l)
 print(len(rows), len(uniq), sum(n.values()), sorted(n.items()))
+grp = collections.defaultdict(list)                    # the Q5 table's rows
+for (c, l), r in uniq.items():
+    if "_k-" not in l:
+        grp[("perfect" if "perfect" in l else "error", r["controller"], c)].append(r)
+order = {"perfect": 0, "error": 1, "baseline": 0, "energy": 1, "still_air": 0, "headwind": 1, "tailwind": 2}
+for k in sorted(grp, key=lambda k: [order[x] for x in k]):
+    rs = grp[k]
+    rel = [abs(float(r["battery energy [J]"]) - float(r["fair energy [J]"])) / float(r["fair energy [J]"])
+           for r in rs]
+    mean = lambda col: sum(float(r[col]) for r in rs) / len(rs)
+    print(*k, len(rs), f"|bat-fair|/fair mean {100 * sum(rel) / len(rs):.1f}% max {100 * max(rel):.1f}%",
+          f"near V_min {mean('time near V_min [s]'):.1f} s",
+          f"after goal {mean('energy after plan passes goal [J]'):.0f} J")
 ```
 
 ```
 380 351 306 [(('baseline', 'headwind', False), 55), (('baseline', 'headwind', True), 1), (('baseline', 'still_air', False), 40), (('baseline', 'still_air', True), 1), (('baseline', 'tailwind', False), 55), (('baseline', 'tailwind', True), 1), (('energy', 'headwind', False), 55), (('energy', 'headwind', True), 1), (('energy', 'still_air', False), 40), (('energy', 'still_air', True), 1), (('energy', 'tailwind', False), 55), (('energy', 'tailwind', True), 1)]
+perfect baseline still_air 1 |bat-fair|/fair mean 0.1% max 0.1% near V_min 0.0 s after goal 524 J
+perfect baseline headwind 1 |bat-fair|/fair mean 1.8% max 1.8% near V_min 0.0 s after goal 590 J
+perfect baseline tailwind 1 |bat-fair|/fair mean 2.2% max 2.2% near V_min 0.0 s after goal 498 J
+perfect energy still_air 1 |bat-fair|/fair mean 0.7% max 0.7% near V_min 6.1 s after goal 314 J
+perfect energy headwind 1 |bat-fair|/fair mean 6.1% max 6.1% near V_min 0.0 s after goal 0 J
+perfect energy tailwind 1 |bat-fair|/fair mean 15.6% max 15.6% near V_min 65.3 s after goal 491 J
+error baseline still_air 40 |bat-fair|/fair mean 2.1% max 11.1% near V_min 0.0 s after goal 489 J
+error baseline headwind 55 |bat-fair|/fair mean 1.5% max 3.9% near V_min 0.0 s after goal 700 J
+error baseline tailwind 55 |bat-fair|/fair mean 3.1% max 8.0% near V_min 19.5 s after goal 627 J
+error energy still_air 40 |bat-fair|/fair mean 8.6% max 37.2% near V_min 4.9 s after goal 563 J
+error energy headwind 55 |bat-fair|/fair mean 5.2% max 12.7% near V_min 2.1 s after goal 184 J
+error energy tailwind 55 |bat-fair|/fair mean 13.0% max 48.9% near V_min 30.1 s after goal 978 J
+```
+
+**H. Q6 failure counts at other breach tolerances** (Q6 "Failures"). A flight fails if it misses the
+goal or its longest limit breach exceeds the tolerance; at 0.5 s this reproduces the `within limits`
+column. The last line counts failures that are only V_min dips lasting at most 2 s.
+
+```python
+import csv
+rs = list(csv.DictReader(open("results/open_questions/q6/table.csv")))
+for tol in (0.5, 1.0, 2.0):
+    fails = lambda r: r["reached goal"] != "True" or float(r["longest limit breach [s]"]) > tol
+    print(f"tolerance {tol} s:", {c: sum(fails(r) for r in rs if r["controller"] == c)
+                                  for c in ("baseline", "energy")})
+bad = [r for r in rs if r["within limits"] != "True"]
+vmin = [r for r in bad if float(r["longest limit breach [s]"]) <= 2.0
+        and float(r["time below Z_MIN [s]"]) == 0 and float(r["time |gamma| over max [s]"]) == 0]
+print("V_min-only failures with breach 0.5-2 s:",
+      {c: f"{sum(r['controller'] == c for r in vmin)} of {sum(r['controller'] == c for r in bad)}"
+       for c in ("baseline", "energy")})
+```
+
+```
+tolerance 0.5 s: {'baseline': 22, 'energy': 39}
+tolerance 1.0 s: {'baseline': 9, 'energy': 19}
+tolerance 2.0 s: {'baseline': 0, 'energy': 3}
+V_min-only failures with breach 0.5-2 s: {'baseline': '22 of 22', 'energy': '32 of 39'}
 ```
