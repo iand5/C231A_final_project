@@ -1,6 +1,6 @@
 # Design: testing the energy MPC's open questions in uniform horizontal wind
 
-Date: 2026-12-02. Owner: Eric Lee. Branch: `open-questions` (from `controllers`, commit 40bfba7).
+Date: 2026-12-02. Owner: Eric Lee. Branch: `eric/uniform-wind-tests` (from `controllers`, commit 40bfba7).
 
 ## Intent
 
