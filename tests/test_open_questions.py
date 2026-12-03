@@ -241,3 +241,82 @@ def test_q3_flights():
         for b in (f for f in fl if f.case == case and f.controller == "baseline"):
             assert dict(b.controller_kwargs)["N"] in en
     assert len(q3.flights(quick=True)) % 2 == 0
+
+
+# ---- Task 7: Q4 / Q7 ----
+def test_q4_flights():
+    from experiments.open_questions import q4_goal as q4
+    fl = q4.flights()
+    assert len(fl) == 3 * 2 * 4 * 2
+    assert {dict(f.case_kwargs)["goal_dz"] for f in fl} == {30.0, -30.0}
+    assert all(f.kind == "both" and f.scale == 1.0 for f in fl if not f.perfect)
+    assert {f.seed for f in fl} == {None, 1, 2, 3}
+    assert q4.forecast_label(fl[0].settings()) == "perfect"
+    assert q4.forecast_label(fl[2].settings()) == "error"
+
+
+def test_q4_quick_exact_set():
+    from experiments.open_questions import q4_goal as q4
+    from experiments.open_questions.common import QUICK_T_END
+    fl = q4.flights(quick=True)
+    assert {(f.case, f.t_end, f.lag, f.kind, f.scale) for f in fl} == \
+        {("headwind", QUICK_T_END, True, "both", 1.0)}
+    assert {(dict(f.case_kwargs)["goal_dz"], f.seed, f.controller) for f in fl} == \
+        {(dz, s, c) for dz in (30.0, -30.0) for s in (None, 1) for c in ("baseline", "energy")}
+    assert len(fl) == 8
+
+
+def test_q4_savings_never_pool_perfect_and_error():
+    from experiments.open_questions import q4_goal as q4
+    from experiments.open_questions.common import clean_savings
+    rows = []
+    for seed in (None, 1):
+        for c, e in (("baseline", 100.0), ("energy", 90.0)):
+            rows.append(_row(c, seed, e) | {"case": "headwind", "variant": "", "goal_dz": 30.0,
+                                            "scale": 1.0})
+    for r in rows:
+        r["forecast"] = q4.forecast_label(r)
+    sav = clean_savings(rows, ("case", "goal_dz", "forecast"))
+    assert {s["forecast"] for s in sav} == {"perfect", "error"}
+
+
+def test_q7_flights():
+    from experiments.open_questions import q7_stability as q7
+    fl = q7.flights()
+    assert len(fl) == 3 * 2 * 2
+    assert all(f.perfect for f in fl)
+    assert {f.lag for f in fl} == {True, False}
+
+
+def test_q7_quick_exact_set():
+    from experiments.open_questions import q7_stability as q7
+    from experiments.open_questions.common import QUICK_T_END
+    fl = q7.flights(quick=True)
+    assert {(f.case, f.t_end, f.lag, f.controller) for f in fl} == \
+        {("headwind", QUICK_T_END, lag, c) for lag in (True, False) for c in ("baseline", "energy")}
+    assert len(fl) == 4
+
+
+def test_q7_second_half_stats_constant_is_zero():
+    from experiments.open_questions import q7_stability as q7
+    st = q7.second_half_stats(_log())
+    assert st["std V, 2nd half [m/s]"] == pytest.approx(0.0, abs=1e-9)
+    assert st["std z, 2nd half [m]"] == pytest.approx(0.0, abs=1e-9)
+    assert st["V oscillations, 2nd half"] == 0
+
+
+def test_q7_second_half_stats_uses_second_half_and_counts_oscillations():
+    from experiments.open_questions import q7_stability as q7
+    n = 1000
+    t = np.arange(n) * 0.02
+    V = np.full(n, 12.0)
+    h = t >= t[-1] / 2
+    V[h] += 0.5 * np.sign(np.sin(2 * np.pi * (t[h] - t[h][0]) / 2.0 + 0.1))   # 1 crossing per s
+    z = np.where(h, 100.0, 100.0 + 50 * np.sin(t))       # first half varies; second constant
+    st = q7.second_half_stats(_log(z=z, V=V, n=n))
+    assert st["std z, 2nd half [m]"] == pytest.approx(0.0)
+    assert st["std V, 2nd half [m/s]"] == pytest.approx(0.5, abs=0.02)
+    assert 8 <= st["V oscillations, 2nd half"] <= 11
+    # tiny wiggle below the hysteresis band is not an oscillation
+    V2 = 12.0 + 0.01 * np.sign(np.sin(40 * t))
+    assert q7.second_half_stats(_log(V=V2, n=n))["V oscillations, 2nd half"] == 0
