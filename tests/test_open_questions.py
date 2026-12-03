@@ -125,3 +125,43 @@ def test_progress_active_fraction_missing_keys():
 def test_run_all_survives_worker_error():
     rows = run_all([Flight("no_such_case", "energy")], workers=1)
     assert rows[0]["error"]
+
+
+# ---- Task 4 fix round 1 ----
+def test_run_all_same_path_flies_once_keeps_variants():
+    a = Flight("no_such_case", "energy", variant="A")
+    b = Flight("no_such_case", "energy", variant="B")
+    rows = run_all([a, b], workers=1)
+    assert [r["variant"] for r in rows] == ["A", "B"]
+    assert all(r["error"] for r in rows)
+
+
+def test_group_by_path_and_fan_out():
+    from experiments.open_questions.common import fan_out, group_by_path
+    fl = [Flight("headwind", "baseline", seed=1), Flight("headwind", "baseline", seed=2),
+          Flight("headwind", "energy", seed=1, variant="x"),
+          Flight("headwind", "energy", seed=1, variant="y")]
+    first, idx = group_by_path(fl)
+    assert len(first) == 3 and sorted(map(len, idx.values())) == [1, 1, 2]
+    rows = fan_out(fl, idx, {p: {"v": i} for i, p in enumerate(first)})
+    assert [r["variant"] for r in rows] == ["", "", "x", "y"]
+    assert rows[2]["v"] == rows[3]["v"] and rows[0]["v"] != rows[1]["v"]
+
+
+def test_save_atomic_leaves_no_temp(tmp_path):
+    from experiments.open_questions.common import _save_atomic
+    p = tmp_path / "sub" / "x.npz"
+    _save_atomic(_log(n=10), p)
+    assert [q.name for q in p.parent.iterdir()] == ["x.npz"]
+    assert Log.load(p).end == "goal"
+
+
+def test_clean_savings_duplicate_baseline_raises():
+    rows = [_row("baseline", 1, 1000), _row("baseline", 1, 990), _row("energy", 1, 900)]
+    with pytest.raises(ValueError, match="seed 1"):
+        clean_savings(rows, ("case",))
+
+
+def test_clean_savings_energy_without_baseline():
+    (s,) = clean_savings([_row("energy", 1, 900)], ("case",))
+    assert s["pairs clean"] == 0 and s["baseline failures"] == 1 and s["energy failures"] == 0

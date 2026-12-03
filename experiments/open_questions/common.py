@@ -2,6 +2,8 @@
 cached/parallel runner, and the clean-pair savings summary.  Runs go to results/open_questions/."""
 import argparse
 import csv
+import os
+import tempfile
 import re
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -80,6 +82,40 @@ def progress_active_fraction(log, dd_min=P.DD_MIN, tol=0.5):
     return float(np.mean(gain[far] <= dd_min + tol))
 
 
+def _save_atomic(log, path):
+    """Write to a temp .npz in the same folder, then replace: no half-written cache files."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(suffix=".npz", prefix=path.stem + ".", dir=path.parent)
+    os.close(fd)
+    try:
+        log.save(tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def group_by_path(flights):
+    """{cache path: first flight with that path} and {cache path: [input indices]}."""
+    first, idx = {}, {}
+    for i, f in enumerate(flights):
+        first.setdefault(f.path(), f)
+        idx.setdefault(f.path(), []).append(i)
+    return first, idx
+
+
+def fan_out(flights, idx, result_by_path):
+    """One row per requested flight, in input order, each with its own settings (incl. variant)."""
+    rows = [None] * len(flights)
+    for path, ids in idx.items():
+        res = result_by_path[path]
+        for i in ids:
+            rows[i] = flights[i].settings() | {k: v for k, v in res.items()
+                                               if k not in flights[i].settings()}
+    return rows
+
+
 def fly_one(f, fresh=False):
     from analysis.metrics import metrics
     from experiments.run_case import fly
@@ -89,8 +125,7 @@ def fly_one(f, fresh=False):
         log = fly(f.case, f.controller, seed=f.seed, scale=f.scale, kind=f.kind, lag=f.lag,
                   t_end=f.t_end, case_kwargs=dict(f.case_kwargs),
                   controller_kwargs=dict(f.controller_kwargs), save=False, tau=f.tau)
-        f.path().parent.mkdir(parents=True, exist_ok=True)
-        log.save(f.path())
+        _save_atomic(log, f.path())
     m = metrics(log)
     return f.settings() | m | {"lambda mean [J/m]": m.get("lambda mean [J/m]", float("nan")),
                                "progress active [-]": progress_active_fraction(log), "error": ""}
@@ -105,21 +140,25 @@ def _worker(job):
 
 
 def run_all(flights, workers=8, fresh=False):
-    flights = list(dict.fromkeys(flights))
-    print(f"{len(flights)} flights on {workers} workers", flush=True)
-    rows = [None] * len(flights)
+    """Fly each distinct cache path once and fan the result out to every requested flight."""
+    flights = list(flights)
+    first, idx = group_by_path(flights)
+    jobs = list(first.items())
+    print(f"{len(jobs)} flights on {workers} workers", flush=True)
+    res = {}
     with ProcessPoolExecutor(workers) as ex:
-        futs = {ex.submit(_worker, (f, fresh)): i for i, f in enumerate(flights)}
+        futs = {ex.submit(_worker, (f, fresh)): path for path, f in jobs}
         for n, fut in enumerate(as_completed(futs), 1):
-            i = futs[fut]
+            path = futs[fut]
+            f = first[path]
             try:
-                rows[i] = fut.result()
+                r = fut.result()
             except Exception as err:               # worker process died
-                rows[i] = flights[i].settings() | {"error": f"{type(err).__name__}: {err}"}
-            r = rows[i]
-            tail = f"ERROR {r['error']}" if r["error"] else \
-                f"{r['fair energy [J]']:.0f} J, {r['end']}"
-            print(f"[{n}/{len(flights)}] {flights[i].case} {flights[i].label()}: {tail}", flush=True)
+                r = f.settings() | {"error": f"{type(err).__name__}: {err}"}
+            res[path] = r
+            tail = f"ERROR {r['error']}" if r["error"] else                 f"{r['fair energy [J]']:.0f} J, {r['end']}"
+            print(f"[{n}/{len(jobs)}] {f.case} {f.label()}: {tail}", flush=True)
+    rows = fan_out(flights, idx, res)
     print(f"{sum(bool(r['error']) for r in rows)} errors", flush=True)
     return rows
 
@@ -129,12 +168,20 @@ def failed(row):
 
 
 def clean_savings(rows, group_by):
-    """Energy-vs-baseline saving per (group, variant), over seeds where both flights are clean."""
+    """Energy-vs-baseline saving per (group, variant), over seeds where both flights are clean.
+
+    Counting rule: every energy row is counted. It adds to "energy failures" if it failed, and to
+    "baseline failures" if its same-group, same-seed baseline failed or is missing. Savings use
+    only pairs where both are clean. Two baselines with the same (group, seed) raise ValueError."""
     key = lambda r: (tuple(r[g] for g in group_by), r["variant"])
     base = {}
     for r in rows:
         if r["controller"] == "baseline":
-            base[(key(r)[0], r["seed"])] = r
+            k = (key(r)[0], r["seed"])
+            if k in base:
+                raise ValueError(f"duplicate baseline for group {k[0]}, seed {k[1]}: "
+                                 "group_by is too coarse")
+            base[k] = r
     cells = {}
     for r in rows:
         if r["controller"] == "energy":
