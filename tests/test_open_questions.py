@@ -320,3 +320,43 @@ def test_q7_second_half_stats_uses_second_half_and_counts_oscillations():
     # tiny wiggle below the hysteresis band is not an oscillation
     V2 = 12.0 + 0.01 * np.sign(np.sin(40 * t))
     assert q7.second_half_stats(_log(V=V2, n=n))["V oscillations, 2nd half"] == 0
+
+
+# ---- Task 8: Q6 ----
+def test_q6_flights():
+    from experiments.open_questions import q6_forecast_error as q6
+    fl = q6.flights()
+    assert len(fl) == 2 * 3 * 3 * 5 * 2 + 1 * 2 * 3 * 5 * 2 + 3 * 2 + 3 * 2 * 5 * 2 == 306
+    assert len({(f.case, f.label()) for f in fl}) == len(fl)
+    assert not [f for f in fl if f.case == "still_air" and f.kind == "scale" and f.scale > 0]
+    perfect = [f for f in fl if f.perfect]
+    assert len(perfect) == 6
+    assert all(f.scale == 0.0 and f.seed is None for f in perfect)
+    assert {f.tau for f in fl if not f.perfect} == {10.0, 30.0, 120.0}
+    assert {f.tau for f in fl if f.tau != 30.0} == {10.0, 120.0}
+    assert all(f.kind == "both" and f.scale == 1.0 for f in fl if f.tau != 30.0)
+
+
+def test_q6_quick_exact_set():
+    from experiments.open_questions import q6_forecast_error as q6
+    from experiments.open_questions.common import QUICK_T_END
+    fl = q6.flights(quick=True)
+    got = {(f.case, f.t_end, f.lag, f.seed, f.kind, f.scale, f.tau, f.controller) for f in fl}
+    want = set()
+    for c in ("baseline", "energy"):
+        want.add(("headwind", QUICK_T_END, True, None, "scale", 0.0, 30.0, c))
+        want.add(("headwind", QUICK_T_END, True, 1, "scale", 1.0, 30.0, c))
+        for tau in (30.0, 120.0):
+            want.add(("headwind", QUICK_T_END, True, 1, "both", 1.0, tau, c))
+    assert got == want and len(fl) == 8
+
+
+def test_q6_savings_never_pool_perfect_and_error():
+    from experiments.open_questions.common import clean_savings
+    rows = []
+    for seed, scale in ((None, 0.0), (1, 1.0)):
+        for c, e in (("baseline", 100.0), ("energy", 90.0)):
+            rows.append(_row(c, seed, e) | {"case": "headwind", "variant": "", "kind": "scale",
+                                            "scale": scale, "tau": 30.0})
+    sav = clean_savings(rows, ("case", "kind", "scale", "tau"))
+    assert {s["scale"] for s in sav} == {0.0, 1.0}
