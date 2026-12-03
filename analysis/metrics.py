@@ -19,6 +19,36 @@ from flightlab.model import params as P
 from flightlab.model.dynamics import mech_energy
 
 
+def _longest_run(mask):
+    """Length (in samples) of the longest run of True in a boolean array."""
+    best = cur = 0
+    for b in mask:
+        cur = cur + 1 if b else 0
+        best = max(best, cur)
+    return best
+
+
+def limit_breaches(log, tol=P.DT):
+    """Time spent past each limit, and whether the flight stayed within limits.
+
+    Times use the log's own substep and skip row 0. `within limits` is True when no limit is
+    exceeded continuously for longer than `tol` (one control step by default).
+    """
+    z, V, gam = log.s[1:, 1], log.s[1:, 2], log.s[1:, 3]
+    dt = float(log.t[1] - log.t[0])
+    masks = {
+        "time below Z_MIN [s]": z < P.Z_MIN,
+        "time above Z_MAX [s]": z > P.Z_MAX,
+        "time |gamma| over max [s]": np.abs(gam) > P.GAMMA_MAX,
+        "time below V_min [s]": V < P.V_MIN,
+    }
+    out = {k: float(np.sum(m) * dt) for k, m in masks.items()}
+    longest = max(_longest_run(m) for m in masks.values()) * dt
+    out["longest limit breach [s]"] = float(longest)
+    out["within limits"] = bool(longest <= tol + 1e-9)
+    return out
+
+
 def metrics(log, eta_ref=P.ETA_REF):
     """Dictionary of metrics for one Log."""
     s, t, c = log.s, log.t, log.ctrl
@@ -41,12 +71,12 @@ def metrics(log, eta_ref=P.ETA_REF):
         "final distance to goal [m]": float(d[-1]),
         "final altitude error [m]": float(z[-1] - zG),
         "min airspeed [m/s]": float(V.min()),
-        "time below V_min [s]": float(np.sum(V[1:] < P.V_MIN) * (t[1] - t[0])),
         "max |gamma| [deg]": float(np.rad2deg(np.abs(gam).max())),
         "altitude range [m]": f"{z.min():.0f}-{z.max():.0f}",
         "throttle travel per minute [-]": float(np.abs(np.diff(u_cmd[:, 0])).sum() / (t[-1] / 60)),
         "mean throttle [-]": float(np.nanmean(log.u_act[1:, 0])),
     }
+    m.update(limit_breaches(log))
     if c:
         st = np.asarray(c["solve_time"], float)
         m.update({
