@@ -65,7 +65,7 @@ energy MPC should be as blind to the error as the baseline.
 | 3 | Is a 10 s window long enough? | Yes. 10 s (N = 20) was the best of N = 10, 20, 40 in all three cases. | Confirmed |
 | 4 | Does it reach the goal reliably? | All 48 flights reached the goal. 5 energy and 2 baseline flights broke a limit on the way. | Confirmed for reaching; limits are a problem |
 | 5 | Does the cost match the metric? | The pricing matches, but battery and fair energy differ by up to 16% on average for the energy MPC because it trades height. It ends at the edge of the goal cone and often flies near V_min. | Partly (expected battery ≈ fair) |
-| 6 | How much forecast error can it handle? | No saving at any error size (means −2.4% to +2.6% in wind where there are clean pairs, within seed noise). The energy MPC fails more often: 39 of 153 flights against 22 for the baseline. | Confirmed, plus more failures |
+| 6 | How much forecast error can it handle? | No saving at any error size. In the headwind a small, consistent loss (1.1-2.4% in 9 of the 11 headwind error rows; the other two are size-2 rows with few clean pairs) that does not grow with error size, the same as with a perfect forecast (−1.40%). The energy MPC fails more often: 39 of 153 flights against 22 for the baseline. | Confirmed, plus more failures |
 | 7 | Does it stay stable? | No oscillation in either controller, with or without lag. | Confirmed |
 
 ---
@@ -85,23 +85,26 @@ since with a perfect forecast it equals "fixed forecast".
 
 **Figure.** `results/open_questions/q1/lambda.png`: λ against time, one panel per case.
 
-**Where λ settles.** The plateau is the median of λ over 20 s ≤ t ≤ 0.6 × flight time (command in
-the report, from the logged `lambda` in each run):
+**Where λ settles.** The plateau is the median of λ over 20 s ≤ t ≤ 0.6 × flight time, from the
+logged `lambda` in each run (snippet A in the appendix). The last column is the table value for the
+mean true wind each energy-MPC flight met; the oracle's fixed λ uses the baseline flight's mean true
+wind instead, which gives 8.744 to 9.685 in the headwind and the same 2.926 to 3.155 in the tailwind.
 
 | Case | Table value, forecast wind | λ plateau, perfect forecast | λ plateau, 5 scale-error seeds | Table value for the true wind of those seeds |
 |---|---|---|---|---|
 | still air | 5.107 | 4.961 | (not flown) | |
-| headwind | 9.162 | 8.851 | 8.851 to 8.854 | 8.744 to 9.685 |
+| headwind | 9.162 | 8.851 | 8.851 to 8.854 | 8.760 to 9.699 |
 | tailwind | 3.039 | 2.960 | 2.957 to 2.967 | 2.926 to 3.155 |
 
-- λ starts at 5.11 and is within 2% of its plateau by t = 1.0 s (the second solve) in every flight
-  except one tailwind seed (12.0 s, from small wobbles). So it settles fast.
+- λ starts at 5.11 and stays within 2% of its plateau from t = 1.0 s (the second solve) or earlier in
+  every flight except tailwind seed 3 (12.0 s, from small wobbles). So it settles fast.
 - The plateau sits about 3% below the table value in all three cases. That is the plan's own energy
   per meter, which is slightly lower than the steady-cruise number.
 - **The plateau does not move with the true wind.** In the headwind the five seeds met mean winds
-  from 5.58 to 6.48 m/s, whose table values span 8.74 to 9.69 J/m, yet λ settled at 8.851-8.854 in
+  from 5.58 to 6.48 m/s, whose table values span 8.76 to 9.70 J/m, yet λ settled at 8.851-8.854 in
   every one. The same holds in the tailwind. λ only knows what the forecast says.
-- In the headwind λ rises to 9.2-9.5 J/m in the last 40 s (from about t = 130 s). This is when the
+- In the headwind λ first goes more than 2% above its plateau at t = 127.5-142.5 s (133.5 s with a
+  perfect forecast) and ends at 9.22-9.48 J/m. This is when the
   plane comes down from the height it gained (see Q2): losing height makes the stored-energy credit
   negative, which raises (energy − credit)/gain.
 - The minimum-progress constraint was **never active** (`progress active` = 0 in every Q1 flight).
@@ -118,14 +121,15 @@ the report, from the logged `lambda` in each run):
 
 In the tailwind with scale errors, 4 of 5 baseline flights and 4 of 5 flights of each energy variant
 except "fixed 5.11" dipped below V_min for more than 0.5 s, so there is at most one clean pair (more in
-Q6). "Fixed 5.11" did not fail there: it flies faster than the best speed and finishes 3.3-4.1 s sooner
-than the updating version on every seed, which leaves more margin above V_min.
+Q6). "Fixed 5.11" did not fail there: it flies faster than the best speed and finishes 3.26-4.14 s
+sooner than the updating version on every seed (snippet B), which leaves more margin above V_min.
 
 **Answer.** The update does its job in one sense: λ gets from the 5.11 start to the right level
 almost at once. Holding the still-air value instead costs 8.9% in the headwind with a perfect forecast
 and 13.2% with scale errors, because the plane flies too slowly (236 s instead of 168 s). But updating
 is no better than simply fixing λ at the forecast value (−1.43% vs −1.41% with errors), and even the
-oracle, which knows each flight's real mean wind, only gets −1.38%. Knowing the true mean wind is worth
+oracle, which knows each flight's real mean wind, only gets −1.38%. All three lose about the same
+1.4% in the headwind as the updating version does with a perfect forecast (−1.40%). Knowing the true mean wind is worth
 almost nothing here, and the λ update does not find it anyway.
 
 **vs prediction: confirmed.** λ settles near the forecast wind's value (about 3% under it), not the
@@ -152,7 +156,7 @@ re-scores each flight at its own η_ref.
 | still air | 0.45 | 3.6 | 100-104 | 7571 | 7571 | yes |
 | still air | 0.6 | 62.4 | 38-100 | 8359 | 8127 | yes |
 | headwind | baseline | 0.93 | 100-101 | 13616 | 13616 | yes |
-| headwind | 0.35 | 133.0 | 100-233 | 16163 | 15955 | **no**, \|γ\| > 30° |
+| headwind | 0.35 | 133.0 | 100-233 | 16163 | 15955 | **no**, \|γ\| > 30° for 2.98 s |
 | headwind | 0.45 | 41.1 | 98-141 | 13806 | 13806 | yes |
 | headwind | 0.6 | 80.0 | 20-100 | 14510 | 14282 | **no**, below 20 m for 5.1 s |
 | tailwind | baseline | 0.18 | 100-100 | 4506 | 4506 | yes |
@@ -252,8 +256,8 @@ Savings (%, clean pairs; failures baseline / energy):
 tailwind (see Q6). The energy MPC's small savings here (about 1-3%) come with arriving about 11 m
 short of the goal altitude change, and with paths very different from the baseline's (in the figure
 the baseline changes altitude early and holds it; the energy MPC mostly changes it late, and one
-still-air error flight dove to 55 m on the way to a +30 m goal). Whether that counts as a fair win depends on whether the team accepts arriving at the edge
-of the goal cone; the fair-energy metric already charges it for the height not gained, at η_ref.
+still-air error flight dove to 55 m on the way to a +30 m goal). Whether that counts as a fair win
+depends on whether the team accepts arriving at the edge of the goal cone; the fair-energy metric already charges it for the height not gained, at η_ref.
 
 **vs prediction: confirmed** for reaching the goal; the limit breaches and the 11 m altitude offset
 were not predicted.
@@ -265,7 +269,9 @@ agree. Two known gaps: energy the plan spends after passing the goal is counted,
 plane slows toward V_min and arrives at the edge of the goal region.
 
 **What was run** (`experiments/open_questions/q5_cost_metric.py`). No new flights; it reads every flight
-from Q1, Q2 and Q6 (380 rows, 351 distinct flights because some flights appear in two tables). Per
+from Q1, Q2 and Q6 (380 rows). Some flights appear in two source tables; de-duplicating on the pair
+(`case`, `label`) leaves 351 distinct flights (snippet G in the appendix). The still-air "added" and
+"both" flights have different labels, so they count separately even though they are identical. Per
 flight: battery and fair energy, final altitude error, time within 0.5 m/s of V_min, and battery energy
 used after the first plan whose end point passes the goal.
 
@@ -273,7 +279,9 @@ used after the first plan whose end point passes the goal.
 flight, with the line battery = fair.
 
 **Result** (`results/open_questions/q5/table.csv`, distinct flights, default controllers only:
-energy MPC rows with extra settings such as fixed λ or other η_ref left out):
+energy MPC flights with extra settings such as fixed λ or other η_ref, whose labels contain `_k-`, are
+left out). The flight counts below add up to 306; the other 45 of the 351 are those left-out energy
+variants. "Error" here is every Q6 error setting (all kinds, sizes and τ), seeds 1-5:
 
 | Controller | case | forecast | flights | mean \|battery − fair\| / fair | mean time near V_min [s] | mean energy after plan passes goal [J] |
 |---|---|---|---|---|---|---|
@@ -293,8 +301,9 @@ energy MPC rows with extra settings such as fixed λ or other η_ref left out):
 **Answer.**
 
 - *Battery vs fair.* For the baseline they are within about 3%. For the energy MPC they differ by
-  0.7-16% on average depending on the case (up to 49% for one tailwind error flight), because it uses height as a store (Q2).
-  The tailwind perfect flight is the clearest case: battery 3790 J, fair 4491 J, because it ended 7.8 m
+  0.7-16% on average depending on the case (the 16% upper end is the tailwind perfect-forecast row;
+  up to 49% for one tailwind error flight), because it uses height as a store (Q2). The tailwind
+  perfect flight is the clearest case: battery 3790 J, fair 4491 J, because it ended 7.8 m
   low. Since both the cost and the metric price that height at η_ref, this is not a mismatch between
   them; it shows the energy MPC moving energy between battery and height, which the baseline doesn't.
 - *Energy after the plan passes the goal.* The baseline spends 490-700 J on average here too (both
@@ -350,10 +359,16 @@ baseline / energy). Perfect forecast: still air −0.17, headwind −1.40, tailw
 | 30 s | −0.30 (5; 0/0) | −2.04 (4; 0/1) | none (0; 3/5) |
 | 120 s | −1.31 (4; 0/1) | −2.43 (4; 0/1) | −0.63 (5; 0/0) |
 
-Per-seed savings spread widely around these means (for example, headwind, kind "both", size 1,
-τ = 30 s: −4.38% to +0.58%), so differences of 1-2% between rows are within seed-to-seed noise. The two
-large outliers are single seeds: still air, size 2, seed 4 at −19.5% (the energy MPC climbed to 139 m
-while the baseline used only 3495 J), and tailwind added size 2 at +2.60% from 3 pairs.
+In the headwind the sign is consistent: the mean is negative in 7 of the 9 error-size rows (−1.43% to
+−2.04%) and in both τ rows (−1.14%, −2.43%), close to the perfect-forecast −1.40%, with no trend in
+error size. The two positive headwind rows are size 2, kind "scale" (+0.32%) and "both" (+0.77%), each
+from 3-4 pairs after 1-2 energy-MPC failures were dropped. Single seeds spread widely around these
+means (headwind, kind "both", size 1, τ = 30 s: −4.38% to +0.58%, snippet C), so differences of 1-2%
+between rows are within seed-to-seed noise, but the headwind's overall sign is not. In still air and
+the tailwind the means at size ≤ 1 stay within ±0.6% of zero for τ = 30 s, and the τ = 10 and 120 s
+rows there run from −1.31% to +0.57%. The large outliers are single seeds or
+few pairs: still air, size 2, seed 4 at −19.5% (the energy MPC climbed to 139 m while the baseline used
+only 3495 J), and tailwind added size 2 at +2.60% from 3 pairs.
 
 **Failures.** Out of 153 flights each, the baseline failed 22 and the energy MPC 39. Every flight
 reached the goal; all failures are limit breaches. (These counts take the table as it is, so the
@@ -361,28 +376,36 @@ still-air "added" and "both" flights count twice: 2 of the energy MPC's 5 still-
 repeats.)
 
 - Baseline: all 22 in the tailwind, all airspeed below V_min.
-- Energy MPC: 26 in the tailwind (airspeed), 8 in the headwind and 5 in still air. The non-tailwind
-  failures are airspeed dips at size ≥ 1, plus dives into the 20 m floor with |γ| > 30° at size 2,
-  all seed 2 (still air, and headwind "added" and "both", reach 19 m). This repeats the
-  reviewer's 12/1 observation (headwind, errors ×2, seed 2, dove to 19 m).
+- Energy MPC: 26 in the tailwind, 8 in the headwind and 5 in still air. Every failure includes an
+  airspeed dip below V_min. Some flights also broke the altitude or climb-angle limit, all of them
+  seed 2 (snippet F): at size 2 (τ = 30 s), kinds "added" and "both", it dove to 19 m with |γ| up to
+  33-38° in still air and the headwind, and in the tailwind reached |γ| 43-44° (lowest 31-36 m); at
+  size 1 with τ = 120 s it reached |γ| = 31° without nearing the floor, in the headwind (a failure)
+  and in the tailwind (under 0.5 s, so not a failure).
+  This repeats the reviewer's 12/1 observation (headwind, errors ×2, seed 2, dove to 19 m).
 - The tailwind problem is shared: at scale error size 1 both controllers fail 4 of 5, at size 2 both
   fail 5 of 5. In the tailwind the best-range speed (11.2 m/s) is only 0.6 m/s above V_min, so gusts in
   the true wind push the airspeed under it. Some baseline breaches are just over the 0.5 s tolerance
   (longest 0.52-0.56 s at scale size 1), so the tailwind failure counts are sensitive to that choice.
 
-**λ under error.** Across all 153 energy-MPC flights of Q6 the λ plateau (same method as Q1) stays at
+**λ under error.** Across all 153 energy-MPC flights of Q6 the λ plateau (same method as Q1, snippet D) stays at
 8.848-8.902 J/m in the headwind, 4.958-4.994 in still air and 2.957-2.979 in the tailwind, while the
 table value for each flight's true mean wind ranges 8.15-10.40, 4.88-5.66 and 2.75-3.30. The
 correlation between the two is between −0.19 and 0.08 in each case: λ does not respond to the error.
 
-**Answer.** The energy MPC saves nothing over the baseline at any error size or τ. Where there are
-clean pairs, the means run from −2.4% to +2.6% in wind (the +2.6% is tailwind, added, size 2, from
-3 pairs; −5.8% in still air at size 2 is one seed at −19.5%), with no trend that rises above the seed
-spread. What does change with error size is failures,
-and the energy MPC fails more: it plans at a lower airspeed floor and uses height, which leaves less
+**Answer.** The energy MPC saves nothing over the baseline at any error size or τ. In the headwind it
+loses a small, consistent 1.1-2.4% (1.43-2.04% over the error sizes, 1.14% and 2.43% for τ = 10 and
+120 s) that does not grow with error size: the same loss it has with a perfect forecast (−1.40%), so
+it is not caused by the error (part of it is the climb seen in Q2). The two exceptions, +0.32% and
++0.77%, are size-2 rows from 3-4 pairs after failures were dropped. In still air and the tailwind
+the means at size ≤ 1 are within ±0.6% of zero for τ = 30 s (−1.31% to +0.57% for the other τ). The
+means above +0.6% are all size-2 rows built from 3-4 pairs (+0.77% headwind, +2.60% tailwind), and
+−5.8% in still air at size 2 is one seed at −19.5%. What does change with error size is failures, and
+the energy MPC fails more: it plans at a lower airspeed floor and uses height, which leaves less
 margin when the true wind differs from the plan.
 
-**vs prediction: confirmed** (≈ 0 saving at every size, λ fixed by the forecast). Not predicted: the
+**vs prediction: confirmed** (no saving at any size, the headwind loss unchanged from the perfect
+forecast, λ fixed by the forecast). Not predicted: the
 energy MPC fails almost twice as often as the baseline, and both fail in the tailwind at size ≥ 1.
 
 ## Q7. Does it stay stable?
@@ -415,7 +438,8 @@ times, so their "second half" windows differ, here by at most 0.1 s.
 **Answer.** Neither controller oscillates. The baseline is flat. The energy MPC's second-half spread
 comes from slow, one-way changes visible in the figure, not from wobble: in still air and the tailwind
 it drops to its 10.9 m/s floor in the last few seconds; in the headwind it comes down from its 141 m
-peak and slows from 14.8 to 14.2 m/s and back while doing so, then slows again near the goal (3 counted
+peak (at t = 130.6 s) and slows from 14.8 to 14.2 m/s and back while doing so, then slows to 12.2 m/s
+at the goal (snippet E; 3 counted
 swings in 86 s). Actuator lag makes almost no difference (std V changes by at most 0.03 m/s).
 
 **vs prediction: confirmed.** Flat in steady wind; the only motion is the energy MPC's deliberate use of
@@ -427,7 +451,8 @@ height and speed.
 
 **1. Option B: a measured-energy λ (proposal to the team; needs Ian's agreement).** Q1 and Q6 confirm
 the design's prediction: λ settles at the forecast's value whatever the true wind is, and the energy
-MPC saves nothing over the baseline in uniform wind with or without forecast error. That is the
+MPC saves nothing over the baseline in uniform wind with or without forecast error (in the headwind it
+loses about the same 1.4% with or without error). That is the
 expected result for the controller as built, since λ comes from the plan and the plan only knows the
 forecast. The obvious next test is to give λ a way to see the real wind:
 
@@ -452,5 +477,179 @@ horizontal tests.
   MPC plans at V_min + 0.3 m/s and the baseline's reference is only 0.6 m/s above V_min. A bigger
   margin would change the tailwind failure counts, and so would the 0.5 s breach tolerance (several
   breaches last 0.52-0.56 s), which the team should agree on.
-- *Large errors.* At twice the default errors the energy MPC (seed 2) dives to the 20 m floor in both
-  still air and headwind; the baseline does not.
+- *Large errors.* At twice the default errors (kinds "added" and "both") the energy MPC (seed 2) dives
+  to the 20 m floor in both still air and headwind; the baseline does not.
+
+---
+
+## Appendix: how the log-derived numbers were computed
+
+Most numbers above are read straight from `results/open_questions/qN/table.csv` and `savings.csv`.
+The ones below were computed from the cached flight logs or by combining table rows. Each snippet
+runs from the repo root (`PYTHONPATH=.` set, after the Q1, Q6 and Q5 scripts have run); the output
+shown is what it printed on 12/3. The plateau of λ is the median of the logged `lambda` over
+20 s ≤ t ≤ 0.6 × the last control time.
+
+**A. Q1 λ plateau, settle time, late rise and true-wind table value** (Q1 "Where λ settles").
+`settle` is the first time after which λ stays within 2% of its plateau up to 0.6 × the flight time;
+`rise` is the first t > 20 s with λ more than 2% above the plateau.
+
+```python
+import numpy as np
+from experiments.open_questions.common import Flight, load_log
+from energy_mpc.model.speed_to_fly import best_energy_per_meter as bepm
+for case in ("still_air", "headwind", "tailwind"):
+    for s in [None] + ([] if case == "still_air" else [1, 2, 3, 4, 5]):
+        log = load_log(Flight(case=case, controller="energy", seed=s, kind="scale"))
+        t, lam = np.asarray(log.ctrl["t"]), np.asarray(log.ctrl["lambda"])
+        p = np.median(lam[(t >= 20) & (t <= 0.6 * t[-1])])          # plateau
+        bad = np.where(abs(lam - p) > 0.02 * p)[0]
+        settle = t[bad[bad < np.searchsorted(t, 0.6 * t[-1])][-1] + 1] if len(bad) else t[0]
+        rise = t[(t > 20) & (lam > 1.02 * p)]
+        wx = np.mean(log.w[:, 0])
+        print(f"{case} seed={s} wx={wx:.2f} table={bepm(wx):.3f} plateau={p:.3f} "
+              f"settle={settle:.1f} rise={rise[0] if len(rise) else '-'} final={lam[-1]:.3f}")
+```
+
+```
+still_air seed=None wx=0.00 table=5.107 plateau=4.961 settle=0.5 rise=- final=4.960
+headwind seed=None wx=-6.00 table=9.162 plateau=8.851 settle=1.0 rise=133.4999999999945 final=9.404
+headwind seed=1 wx=-5.58 table=8.760 plateau=8.854 settle=1.0 rise=129.9999999999927 final=9.358
+headwind seed=2 wx=-5.82 table=8.985 plateau=8.853 settle=1.0 rise=134.499999999995 final=9.343
+headwind seed=3 wx=-6.48 table=9.699 plateau=8.853 settle=1.0 rise=142.4999999999991 final=9.474
+headwind seed=4 wx=-5.74 table=8.912 plateau=8.851 settle=1.0 rise=129.49999999999244 final=9.480
+headwind seed=5 wx=-6.26 table=9.457 plateau=8.852 settle=1.0 rise=127.49999999999177 final=9.217
+tailwind seed=None wx=8.00 table=3.039 plateau=2.960 settle=1.0 rise=- final=2.996
+tailwind seed=1 wx=7.95 table=3.047 plateau=2.958 settle=1.0 rise=66.00000000000401 final=2.969
+tailwind seed=2 wx=7.90 table=3.056 plateau=2.962 settle=1.0 rise=60.50000000000386 final=2.940
+tailwind seed=3 wx=8.75 table=2.926 plateau=2.963 settle=12.0 rise=- final=2.973
+tailwind seed=4 wx=7.71 table=3.088 plateau=2.967 settle=0.5 rise=- final=2.958
+tailwind seed=5 wx=7.30 table=3.155 plateau=2.957 settle=1.0 rise=- final=2.980
+```
+
+The oracle's λ values (8.744-9.685 headwind, 2.926-3.155 tailwind) are the `lam0` entries in the
+`controller_kwargs` column of the oracle rows of `q1/table.csv`.
+
+**B. Q1 tailwind, scale error: how much sooner "fixed 5.11" finishes** (seconds, seeds 1-5).
+
+```python
+import csv
+rs = [r for r in csv.DictReader(open("results/open_questions/q1/table.csv"))
+      if r["case"] == "tailwind" and r["seed"]]
+T = {(r["variant"], r["seed"]): float(r["time [s]"]) for r in rs}
+print([round(T["updating", s] - T["fixed 5.11", s], 2) for s in sorted({r["seed"] for r in rs})])
+```
+
+```
+[3.64, 3.56, 3.26, 3.7, 4.14]
+```
+
+**C. Q6 per-seed savings** (headwind, "both", size 1, τ = 30 s, and every clean pair below −10%).
+Prints (case, kind, size, τ, seed), saving %, energy-MPC altitude range, baseline fair energy [J].
+
+```python
+import csv
+rs = list(csv.DictReader(open("results/open_questions/q6/table.csv")))
+ok = lambda r: r["reached goal"] == "True" and r["within limits"] == "True"
+key = lambda r: (r["case"], r["kind"], r["scale"], r["tau"], r["seed"])
+base = {key(r): r for r in rs if r["controller"] == "baseline"}
+for r in rs:
+    b = base[key(r)]
+    if r["controller"] == "energy" and r["seed"] and ok(r) and ok(b):
+        sav = 100 * (1 - float(r["fair energy [J]"]) / float(b["fair energy [J]"]))
+        if key(r)[:4] == ("headwind", "both", "1.0", "30.0") or sav < -10:
+            print(key(r), f"{sav:+.2f}", r["altitude range [m]"], round(float(b["fair energy [J]"])))
+```
+
+```
+('still_air', 'added', '2.0', '30.0', '4') -19.48 100-139 3495
+('still_air', 'both', '2.0', '30.0', '4') -19.48 100-139 3495
+('headwind', 'both', '1.0', '30.0', '2') +0.58 70-100 19019
+('headwind', 'both', '1.0', '30.0', '3') -1.05 94-143 14306
+('headwind', 'both', '1.0', '30.0', '4') -4.38 98-160 11157
+('headwind', 'both', '1.0', '30.0', '5') -3.32 96-140 13214
+```
+
+**D. Q6 λ plateau against the true-wind table value, and their correlation** (all 153 energy flights).
+
+```python
+import csv, numpy as np
+from experiments.open_questions.common import Flight, load_log
+from energy_mpc.model.speed_to_fly import best_energy_per_meter as bepm
+out = {}
+for r in csv.DictReader(open("results/open_questions/q6/table.csv")):
+    if r["controller"] != "energy": continue
+    f = Flight(case=r["case"], controller="energy", seed=int(float(r["seed"])) if r["seed"] else None,
+               scale=float(r["scale"]), kind=r["kind"], tau=float(r["tau"]))
+    log = load_log(f); t, lam = np.asarray(log.ctrl["t"]), np.asarray(log.ctrl["lambda"])
+    p = np.median(lam[(t >= 20) & (t <= 0.6 * t[-1])])
+    out.setdefault(r["case"], []).append((p, bepm(np.mean(log.w[:, 0]))))
+for case, v in out.items():
+    a = np.array(v)
+    print(case, len(a), "plateau %.3f-%.3f" % (a[:, 0].min(), a[:, 0].max()),
+          "true-wind table %.2f-%.2f" % (a[:, 1].min(), a[:, 1].max()), "corr %.2f" % np.corrcoef(a.T)[0, 1])
+```
+
+```
+still_air 41 plateau 4.958-4.994 true-wind table 4.88-5.66 corr 0.08
+headwind 56 plateau 8.848-8.902 true-wind table 8.15-10.40 corr -0.11
+tailwind 56 plateau 2.957-2.979 true-wind table 2.75-3.30 corr -0.19
+```
+
+**E. Q7 headwind energy MPC: altitude peak and airspeed in the second half** (perfect forecast, lag on).
+
+```python
+import numpy as np
+from experiments.open_questions.common import Flight, load_log
+log = load_log(Flight(case="headwind", controller="energy", kind="scale"))
+t, z, V = np.asarray(log.t), log.s[:, 1], log.s[:, 2]
+w = lambda a, b: (t >= a) & (t < b)
+tp = t[np.argmax(z)]
+print(f"peak z {z.max():.1f} m at t {tp:.1f}; V climbing (t {t[-1]/2:.1f}-{tp:.1f}) {V[w(t[-1]/2, tp)].min():.2f}-{V[w(t[-1]/2, tp)].max():.2f}")
+print(f"V min in descent (t {tp:.0f}-150) {V[w(tp, 150)].min():.2f}; V max t 150-162 {V[w(150, 162)].max():.2f}; final V {V[-1]:.2f}")
+```
+
+```
+peak z 141.1 m at t 130.6; V climbing (t 86.2-130.6) 14.45-14.78
+V min in descent (t 131-150) 14.19; V max t 150-162 14.81; final V 12.22
+```
+
+**F. Q6 flights with any time below 20 m or above 30° |γ|** (the seed-2 dives).
+
+```python
+import csv
+for r in csv.DictReader(open("results/open_questions/q6/table.csv")):
+    if float(r["time below Z_MIN [s]"]) > 0 or float(r["time |gamma| over max [s]"]) > 0:
+        print(r["case"], r["controller"], r["kind"], r["scale"], r["tau"], "seed", r["seed"],
+              "alt", r["altitude range [m]"], "max|g| %.0f" % float(r["max |gamma| [deg]"]))
+```
+
+```
+still_air energy added 2.0 30.0 seed 2 alt 19-100 max|g| 38
+still_air energy both 2.0 30.0 seed 2 alt 19-100 max|g| 38
+headwind energy added 2.0 30.0 seed 2 alt 19-100 max|g| 33
+headwind energy both 2.0 30.0 seed 2 alt 19-100 max|g| 37
+headwind energy both 1.0 120.0 seed 2 alt 48-100 max|g| 31
+tailwind energy added 2.0 30.0 seed 2 alt 31-100 max|g| 43
+tailwind energy both 2.0 30.0 seed 2 alt 36-100 max|g| 44
+tailwind energy both 1.0 120.0 seed 2 alt 51-100 max|g| 31
+```
+
+Whether each of these counts as a failure (breach longer than 0.5 s) is in the `within limits` column;
+all except the tailwind τ = 120 s flight failed.
+
+**G. Q5 distinct flights and the per-row counts** (de-duplication key: (`case`, `label`)).
+Prints rows, distinct flights, default-controller flights, and the count per
+(controller, case, perfect forecast?).
+
+```python
+import csv, collections
+rows = list(csv.DictReader(open("results/open_questions/q5/table.csv")))
+uniq = {(r["case"], r["label"]): r for r in rows}
+n = collections.Counter((r["controller"], c, "perfect" in l) for (c, l), r in uniq.items() if "_k-" not in l)
+print(len(rows), len(uniq), sum(n.values()), sorted(n.items()))
+```
+
+```
+380 351 306 [(('baseline', 'headwind', False), 55), (('baseline', 'headwind', True), 1), (('baseline', 'still_air', False), 40), (('baseline', 'still_air', True), 1), (('baseline', 'tailwind', False), 55), (('baseline', 'tailwind', True), 1), (('energy', 'headwind', False), 55), (('energy', 'headwind', True), 1), (('energy', 'still_air', False), 40), (('energy', 'still_air', True), 1), (('energy', 'tailwind', False), 55), (('energy', 'tailwind', True), 1)]
+```
