@@ -25,16 +25,26 @@ class Case:
     s0: np.ndarray = dc_field(default_factory=lambda: np.array([0.0, Z_CRUISE, P.V_C, 0.0]))
 
 
-def still_air():
-    return Case("still_air", "1. No wind. Energy MPC should settle near 12.35 m/s.", WindField())
+def _uniform_goal(goal_dz, description):
+    """Goal at Z_CRUISE + goal_dz; the description mentions the offset only when it is nonzero."""
+    if goal_dz != 0.0:
+        description += f", goal {goal_dz:+g} m"
+    return description, (ROUTE_LENGTH, Z_CRUISE + goal_dz)
 
 
-def headwind(speed=6.0):
-    return Case("headwind", f"2. Steady {speed:g} m/s headwind.", WindField(Uniform(wx=-speed)))
+def still_air(goal_dz=0.0):
+    description, goal = _uniform_goal(goal_dz, "1. No wind. Energy MPC should settle near 12.35 m/s.")
+    return Case("still_air", description, WindField(), goal=goal)
 
 
-def tailwind(speed=8.0):
-    return Case("tailwind", f"3. Steady {speed:g} m/s tailwind.", WindField(Uniform(wx=speed)))
+def headwind(speed=6.0, goal_dz=0.0):
+    description, goal = _uniform_goal(goal_dz, f"2. Steady {speed:g} m/s headwind.")
+    return Case("headwind", description, WindField(Uniform(wx=-speed)), goal=goal)
+
+
+def tailwind(speed=8.0, goal_dz=0.0):
+    description, goal = _uniform_goal(goal_dz, f"3. Steady {speed:g} m/s tailwind.")
+    return Case("tailwind", description, WindField(Uniform(wx=speed)), goal=goal)
 
 
 def headwind_light():

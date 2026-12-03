@@ -58,3 +58,11 @@ def test_steep_climb_breaks_limits():
 def test_metrics_contains_breach_keys():
     m = metrics(_log())
     assert m["within limits"] is True and "time above Z_MAX [s]" in m
+
+
+# ---- Task 3: goal override for the uniform cases ----
+def test_goal_dz():
+    from energy_mpc.wind import cases
+    assert cases.get("headwind").goal == (1500.0, 100.0)
+    assert cases.get("headwind", goal_dz=-30.0).goal == (1500.0, 70.0)
+    assert cases.get(3, goal_dz=30.0).goal == (1500.0, 130.0)
