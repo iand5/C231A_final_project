@@ -517,3 +517,59 @@ def test_savings_error_row_counts_as_failure():
                  "error": "RuntimeError: x"})
     out = {r["vs"]: r for r in savings_all(rows, ("case",))}
     assert out[WO]["energy failures"] == 1
+
+
+# ---- Task 4 (uniform-wind report): the "why" investigations, pure helpers ----
+def test_level_trim_still_air_matches_trim():
+    from experiments.open_questions.why import level_trim
+    from flightlab.model.trim import trim
+    a, dt = trim(12.35)
+    assert level_trim(12.35) == pytest.approx((a, dt), abs=1e-9)
+
+
+def test_level_trim_horizontal_wind_changes_nothing():
+    from experiments.open_questions.why import level_trim
+    assert level_trim(14.8, wx=-6.0) == pytest.approx(level_trim(14.8), abs=1e-9)
+
+
+@pytest.mark.parametrize("wz", [0.5, -0.5])
+def test_level_trim_vertical_wind_holds_altitude(wz):
+    from experiments.open_questions.why import level_trim
+    from flightlab.model.dynamics import f_np
+    V = 12.0
+    a, dt = level_trim(V, wz=wz)
+    gam = -np.arcsin(wz / V)
+    sdot = f_np([0.0, 100.0, V, gam], [dt, a], w=(0.0, wz))
+    assert sdot[1] == pytest.approx(0.0, abs=1e-9)          # altitude held
+    assert sdot[2:] == pytest.approx([0.0, 0.0], abs=1e-9)  # steady
+    # rising air needs less throttle than still air, sinking air more
+    assert (dt < level_trim(V)[1]) == (wz > 0)
+
+
+def test_plan_energy_per_meter():
+    from experiments.open_questions.why import plan_energy_per_meter
+    ctrl = {"E_used_plan": np.array([600.0, 650.0, 100.0]),
+            "E_credit_plan": np.array([20.0, -50.0, 0.0]),
+            "gain_plan": np.array([116.0, 140.0, 2.0])}
+    e = plan_energy_per_meter(ctrl)
+    assert e[:2] == pytest.approx([5.0, 5.0])
+    assert np.isnan(e[2])                                 # too little gain: no lambda update either
+    assert plan_energy_per_meter({}).size == 0
+
+
+def test_first_crossing_time():
+    from experiments.open_questions.why import first_crossing_time
+    t = np.arange(6) * 0.5
+    v = np.array([10.0, 12.0, 11.5, 10.9, 10.8, 12.0])
+    assert first_crossing_time(t, v, 11.1) == pytest.approx(1.5)          # row 0 skipped
+    assert first_crossing_time(t, v, 11.1, skip_first=False) == 0.0
+    assert first_crossing_time(t, v, 11.9, below=False) == pytest.approx(0.5)
+    assert np.isnan(first_crossing_time(t, v, 5.0))
+
+
+def test_window_passes_goal_time():
+    from experiments.open_questions.why import window_passes_goal_time
+    log = _q5_log(plan_x=np.array([0, 5, 10, 20, 30, 30, 30, 30, 30, 30.0]))
+    assert window_passes_goal_time(log) == pytest.approx(2.0)
+    assert np.isnan(window_passes_goal_time(_q5_log(plan_x=np.zeros(10))))
+    assert np.isnan(window_passes_goal_time(_q5_log(with_plan=False)))
