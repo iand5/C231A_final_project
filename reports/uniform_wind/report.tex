@@ -27,6 +27,9 @@
 that follows e001f67.}
 
 \newcommand{\ddagnote}[1]{\csname ddagnote-#1\endcsname}
+\newcommand{\negrule}{Clean pairs whose baseline fair energy is $\le 0$ are left out of the \% ($^\ddagger$); if they are
+more than a quarter of the clean pairs, the cell reads ``not meaningful'' and gives the energy MPC's extra fair energy
+[J] over all clean pairs.}
 \input{tables/ddag_notes}
 \begin{document}
 \sloppy
@@ -87,8 +90,9 @@ tailwind 4 m/s, rising 1 m/s, sinking 1 m/s. In all, 1477 distinct flights (\tex
 $\etaref = 0.45$ for every flight. A flight \emph{fails} if it misses the goal, breaks a limit for more than 0.5 s,
 or errors. Savings are $100\,(E_{\text{base}} - E_{\text{energy}})/E_{\text{base}}$, positive when the energy
 MPC used less. They are given against each baseline separately and only over pairs where both flights are clean.
-A pair whose baseline fair energy is $\le 0$ is left out of the \% (marked $^\ddagger$, or ``not meaningful'' with the
-difference in joules if every pair is like that).
+A pair whose baseline fair energy is $\le 0$ is left out of the \% and the cell is marked $^\ddagger$. If more than a
+quarter of a cell's clean pairs are like that, the cell reads ``not meaningful'' and gives the energy MPC's extra fair
+energy in joules (mean over all clean pairs) instead.
 In the tables a saving reads ``mean (clean pairs; baseline failures/energy failures)''. A perfect-forecast cell with no failure shows
 the single value. Perfect-forecast flights and forecast-error flights are never pooled. Solve times are wall-clock
 with 14 flights running in parallel, so they are not comparable to Yuki's.
@@ -334,20 +338,20 @@ to 15 seeds (the pair counts in the tables show how many are clean).
 \item \textbf{Negative baseline energy.} A baseline can end with negative fair energy (it gained more height or
   speed than its battery paid for). A saving in \% is then meaningless, so such pairs are left out of the \% and
   the cell is marked $^\ddagger$; the caption gives how many and the energy MPC's extra fair energy in joules over all
-  clean pairs. This happens in rising air at size 2 (1 or 2 of 7--8 pairs per cell) and once in the tailwind. With
-  them left out, every rising-air size-2 cell is a loss: $-7.48\%^\ddagger$ and $-63.37\%^{\dagger\ddagger}$ against ZW,
-  $-8.81\%^{\dagger\ddagger}$ and $-12.80\%^{\dagger\ddagger}$ against WO for ``added'' and ``both''. Over all clean pairs
-  the energy MPC uses 588 to 782 J more fair energy there. The baselines' fair energy in rising air is a few hundred
+  clean pairs. If more than a quarter of the clean pairs are like that, the cell gives only the joules (``not
+  meaningful''). This happens in rising air at size 2 (1 or 2 of 7--8 pairs per cell) and once in the tailwind. Every
+  rising-air size-2 cell is a loss: $-7.48\%^\ddagger$ and $-63.37\%^{\dagger\ddagger}$ against ZW and
+  $-8.81\%^{\dagger\ddagger}$ against WO for ``added'' and ``both''; ``both'' against WO (2 of 7 pairs negative) is not
+  meaningful, +771 J. Over all clean pairs the energy MPC uses 588 to 782 J more fair energy there. The baselines' fair energy in rising air is a few hundred
   joules, so single seeds still swing the \% (seed 4, both $\times 2$ against ZW: $-322\%$).
 \item The correlation time (Table~\ref{tab:q6tau}) and the extra cases (Table~\ref{tab:q6x}) are in the appendix. In
   rising air of 1 m/s with ``both'' errors the energy MPC uses on average 1037 J more than ZW and 1670 J more than WO
-  over 11 clean pairs. 4 and 5 of those pairs have negative baseline energy; the \% over the others ($-94\%$, $-591\%$)
-  rests on baselines of a few joules to a few hundred, so read the joules.
+  over 11 clean pairs. 4 and 5 of those pairs have negative baseline energy, so both cells are ``not meaningful''.
 \end{itemize}
 
 \begin{table}[htbp]\caption{Q6, saving against \ZW{} by error kind and size ($\tau = 30$ s), ``mean (clean pairs; baseline
-failures/energy failures)''. ``perfect'' is the same flight in every row. Groups with fewer than 4 clean pairs flew seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\ddagnote{q6_zw}}\label{tab:q6zw}\tab{q6_zw}\end{table}
-\begin{table}[htbp]\caption{Q6, saving against \WO, same layout. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\ddagnote{q6_wo}}\label{tab:q6wo}\tab{q6_wo}\end{table}
+failures/energy failures)''. ``perfect'' is the same flight in every row. Groups with fewer than 4 clean pairs flew seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\negrule{} \protect\ddagnote{q6_zw}}\label{tab:q6zw}\tab{q6_zw}\end{table}
+\begin{table}[htbp]\caption{Q6, saving against \WO, same layout. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\negrule{} \protect\ddagnote{q6_wo}}\label{tab:q6wo}\tab{q6_wo}\end{table}
 \begin{table}[htbp]\caption{Q6, failed forecast-error flights per controller at a breach tolerance of 0.5 / 1 / 2 s
 (perfect-forecast flights not counted; ``Error flights each'' includes the top-up seeds). Source:
 \texttt{reports/uniform\_wind/failures\_by\_tolerance.csv}.}\label{tab:fail}\tab{q6_fail}\end{table}
@@ -414,7 +418,10 @@ off-trim start test was not repeated here.
 \item \texttt{reports/uniform\_wind/tables/*.tex}: every table of this report and the summary, written by
   \texttt{reports/uniform\_wind/tables.py}. That script also prints the few numbers in the text that are in no table
   (flight counts, the failure breakdown, the rising-air level $\gamma_a$, the 1661/2519 J, the $\lambda$ end values,
-  the headwind speed dip and the rising-air top speed). Other numbers in the text are from
+  the headwind speed dip and the rising-air top speed). Savings rule (\texttt{NEG\_BASE\_MAX} in \texttt{tables.py}):
+  clean pairs whose baseline fair energy is $\le 0$ are left out of the \% (cell marked $^\ddagger$); if they are more
+  than a quarter of a cell's clean pairs, the cell reads ``not meaningful'' with the energy MPC's extra fair energy
+  [J] over all clean pairs. \texttt{common.clean\_savings} writes both counts to every \texttt{savings.csv}. Other numbers in the text are from
   \texttt{results/open\_questions/q*/} and \texttt{why/}.
 \item Q6 tops up every forecast-error group with fewer than 4 clean pairs against either baseline with seeds
   6--15 (all three controllers); the script does this itself after the main grid.
@@ -467,8 +474,8 @@ flight actually met. In the tailwind the energy MPC fails 4 of 5 flights and \WO
 so the means come from one pair or none. Q1 was not topped up.}\label{tab:q1e}\tab{q1_error}\end{table}
 \begin{table}[htbp]\caption{Q6, correlation time $\tau$, kind ``both'', size 1, ``mean (clean pairs; baseline
 failures/energy failures)''. Still air at $\tau = 30$ s was not flown (its main grid is ``added'' only). Groups with fewer than 4 clean pairs flew
-seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\ddagnote{q6_tau}}\label{tab:q6tau}\tab{q6_tau}\end{table}
-\begin{table}[htbp]\caption{Q6, extra cases. ``not meaningful'': every clean pair has baseline fair energy $\le 0$ (rising air of 1 m/s,
-perfect forecast), so the cell gives the energy MPC's fair energy minus the baseline's (mean over the clean pairs). $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\ddagnote{q6_extra}}\label{tab:q6x}\tab{q6_extra}\end{table}
+seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\negrule{} \protect\ddagnote{q6_tau}}\label{tab:q6tau}\tab{q6_tau}\end{table}
+\begin{table}[htbp]\caption{Q6, extra cases. In rising air of 1 m/s most baselines end with fair energy $\le 0$, so those cells give
+the energy MPC's fair energy minus the baseline's (mean over the clean pairs). $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}. \protect\negrule{} \protect\ddagnote{q6_extra}}\label{tab:q6x}\tab{q6_extra}\end{table}
 
 \end{document}

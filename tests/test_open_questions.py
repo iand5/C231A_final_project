@@ -678,9 +678,11 @@ def test_table_cell_formats():
     assert t.cell(_sav({1: 0.0, 2: 1.0, 3: 50.0}), flag="q6_zw x") == r"+17.00$^{\dagger}$ (3; 0/0)"
     assert t.cell(_sav({1: 0.0, 2: 1.0, 3: 50.0})) == "+17.00 (3; 0/0)"           # dagger only with flag
     t.DDAGGERED.clear()
-    c = t.cell(_sav({1: -2.0, 2: -4.0}, neg=1, extra=120.0), flag="q6_wo y", where="here")
-    assert c == r"$-$3.00$^{\ddagger}$ (3; 0/0)"
-    assert t.DDAGGERED["q6_wo"] == ["here, 1 of 3 pairs left out, energy MPC +120 J"]
-    assert "here, 1 of 3" in t.neg_note_file("q6_wo") and t.neg_note_file("q6_zw") == ""
+    c = t.cell(_sav({1: -2.0, 2: -4.0, 3: -3.0}, neg=1, extra=120.0), flag="q6_wo y", where="here")
+    assert t.NEG_BASE_MAX == 0.25
+    assert c == "$-$3.00$^{" + chr(92) + "ddagger}$ (4; 0/0)"                  # 1 of 4: a quarter, keeps the %
+    assert t.DDAGGERED["q6_wo"] == ["here, 1 of 4 pairs left out, energy MPC +120 J"]
+    assert "here, 1 of 4" in t.neg_note_file("q6_wo") and t.neg_note_file("q6_zw") == ""
+    assert t.cell(_sav({1: -2.0, 2: -4.0, 3: -3.0, 4: 1.0, 5: 0.0}, neg=2, extra=771.0))         == "not meaningful (energy MPC +771 J) (7; 0/0)"                       # 2 of 7: over a quarter
     assert t.cell(_sav({}, neg=1, extra=1661.0), perfect=True) == "not meaningful (energy MPC +1661 J)"
     assert t.cell(_sav({}, n=0, b=2)) == "-- (0; 2/0)"

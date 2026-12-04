@@ -27,6 +27,8 @@ reference.
   for every group with fewer than 4 clean pairs against either baseline (13 groups, 390 flights). A dagger
   (†) marks a mean that one or two seeds dominate. A double dagger (‡) marks a cell that leaves out of the %
   the clean pairs whose baseline fair energy is ≤ 0 (the % would flip sign); the joules are over all pairs.
+  If more than a quarter of a cell's clean pairs are like that, the cell is **not meaningful** and gives only
+  the joules (`NEG_BASE_MAX` in `reports/uniform_wind/tables.py`).
 - Rising 1 m/s: both baselines have negative fair energy, so a percentage is **not meaningful**. The report
   gives the energy MPC's fair energy minus the baseline's instead.
 
@@ -153,11 +155,11 @@ Errors of kind "scale", "added" and "both", sizes 0.5, 1, 2, τ = 10, 30, 120 s.
   the headwind at larger sizes (+2.22% "both" ×1, +4.24% added ×2, +6.20% both ×2 from 3 pairs).
 - **Negative baseline energy (‡).** A baseline can end with fair energy ≤ 0; a % saving is then meaningless,
   so those pairs are left out of the % and the cell is marked ‡ (the caption gives how many, and E's extra
-  fair energy in joules over all clean pairs). With them left out, every rising-air size-2 cell is a loss:
-  −7.48%‡ and −63.37%†‡ against ZW, −8.81%†‡ and −12.80%†‡ against WO ("added", "both"); E uses 588 to
-  782 J more there. The tailwind added ×2 cell against WO is −13.14%†‡ (seed 12 left out).
+  fair energy in joules over all clean pairs); over a quarter of the pairs, the cell is not meaningful. Every
+  rising-air size-2 cell is a loss: −7.48%‡ and −63.37%†‡ against ZW, −8.81%†‡ against WO ("added", "both");
+  "both" against WO (2 of 7 pairs negative) is not meaningful, +771 J. E uses 588 to 782 J more there. The tailwind added ×2 cell against WO is −13.14%†‡ (seed 12 left out).
 - Rising 1 m/s with "both" errors: E uses on average 1037 J more than ZW and 1670 J more than WO (11
-  pairs; 4 and 5 of them have negative baseline energy, so read the joules, not the %).
+  pairs; 4 and 5 of them have negative baseline energy, so both cells are not meaningful).
 
 Per-cell tables (saving against ZW and against WO, with pair and failure counts): report Section 3.6 and Appendix B.
 

@@ -78,14 +78,15 @@ Forecast error & Headwind: +6 to +16\% against ZW; against WO, which measures th
  $\Vmin$; all 15 seeds fail at the largest errors. Groups with fewer than 4 clean pairs were topped up to 15 seeds. &
  Sinking, across error kinds and sizes at $\tau = 30$ s: +2.15 to +2.99\% against ZW, $-$0.62 to +0.88\% against
  WO ($-$3.06\% against WO at $\tau = 120$ s). Rising: a loss against WO at every error size, $-$8.8 to $-$28\%$^\dagger$; at size 2 the
- pairs whose baseline energy is negative are left out$^\ddagger$ (the energy MPC uses 588--771 J more there).\\
+ pairs whose baseline energy is negative are left out$^\ddagger$, and ``both'' $\times 2$ is not meaningful (energy MPC +771 J).\\
 Stable? & Yes. Lag on/off changes fair energy by less than 1 J. The headwind has one speed dip at the top of the climb. &
  Yes. Lag changes fair energy by less than 10 J. The speed changes come at the end of the flight.\\
 \end{tabular}
 \par\medskip
 $^\dagger$ Several of these means (for example $-$28\% for added and $-$19\% for both at size 1) have mean and median
-differing by more than 5 points (outlier seeds). $^\ddagger$ 1 or 2 of 7 pairs per size-2 cell have baseline fair energy
-$\le 0$ and are left out of the \%; the joules are over all clean pairs (report, Section 3.6).
+differing by more than 5 points (outlier seeds). $^\ddagger$ 1 of 7 pairs has baseline fair energy
+$\le 0$ and is left out of the \%. A cell where more than a quarter of the clean pairs are like that gives the energy
+MPC's extra fair energy in joules instead (report, Sections 3.6 and 5).
 Failure rule: missed goal, or a limit broken for more than 0.5 s. Savings are against each baseline over clean pairs,
 and perfect-forecast and forecast-error flights are never pooled. Option B ($\lambda$ from measured energy) needs the team's agreement.
 \end{dark}

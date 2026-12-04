@@ -51,6 +51,7 @@ def f(v, n=0, sign=False):
 
 
 OUTLIER_GAP = 5.0          # [percentage points] mean vs median of the per-seed savings
+NEG_BASE_MAX = 0.25        # largest share of clean pairs with baseline fair energy <= 0 that still gets a %
 DAGGERED = []              # (table, cell text) of every cell that got a dagger, for the end-of-run print
 
 
@@ -70,16 +71,17 @@ def neg_note_file(table):
     notes = DDAGGERED.get(table)
     if not notes:
         return ""
-    return ("$^\\ddagger$\\,Pairs with baseline fair energy $\\le 0$ left out of the \\%; "
-            "the energy MPC's extra fair energy [J] is over all clean pairs: " + "; ".join(notes) + ".")
+    return ("$^\\ddagger$\\,Cells with such pairs left out (energy MPC's extra fair energy over all clean "
+            "pairs): " + "; ".join(notes) + ".")
 
 
 def cell(s, perfect=False, flag=None, where=None):
     """One saving row of a savings CSV -> table cell, "mean (clean pairs; baseline failures/energy failures)".
 
-    A percentage needs a positive baseline fair energy.  If every clean pair has baseline fair energy <= 0
-    the cell reads "not meaningful (energy MPC +X J)", X = mean energy-MPC minus baseline fair energy over
-    the clean pairs.  If only some do, the cell shows the mean over the others, marked with a double dagger,
+    A percentage needs a positive baseline fair energy.  If more than NEG_BASE_MAX of the clean pairs have
+    baseline fair energy <= 0 the cell reads "not meaningful (energy MPC +X J)", X = mean energy-MPC minus
+    baseline fair energy over all clean pairs.  If some do, but no more than NEG_BASE_MAX of them, the cell
+    shows the mean over the others, marked with a double dagger,
     and the note (where, how many pairs left out, X over all clean pairs) goes to DDAGGERED[table] for the
     caption.  flag ("<table> ..."): also mark a dagger when outlier_driven(s); used for the Q6 tables.
     A perfect-forecast cell with one clean pair and no failure shows the bare value."""
@@ -91,7 +93,7 @@ def cell(s, perfect=False, flag=None, where=None):
     extra_j = s.get("mean extra energy [J]")
     if not n:
         v = "--"
-    elif neg == n:
+    elif neg > NEG_BASE_MAX * n:
         v = f"not meaningful (energy MPC {f(extra_j, 0, sign=True)} J)"
     else:
         v = f(m, 2, sign=True)
