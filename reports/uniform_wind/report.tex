@@ -1,0 +1,418 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\setcounter{topnumber}{4}\setcounter{totalnumber}{6}\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.8}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\ZW}{\texttt{Baseline\_zero\_wind\_optimized}}
+\newcommand{\WO}{\texttt{Baseline\_wind\_optimized}}
+\newcommand{\tab}[1]{\begin{center}\footnotesize\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{\input{tables/#1}}\end{center}}
+\newcommand{\etaref}{\eta_{\mathrm{ref}}}
+\newcommand{\Vmin}{V_{\mathrm{min}}}
+
+\title{Steady wind: what the energy MPC does in uniform horizontal and vertical wind, and why}
+\author{Eric Lee}
+\date{ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind\\[4pt]
+4 December 2026. Code: branch \texttt{eric/uniform-wind-tests} (rebased on \texttt{main} f84e7e6), commit 884ad3d.}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\section*{Summary}
+\begin{itemize}
+\item \textbf{The energy MPC beats the zero-wind baseline in every steady wind, but the measured-wind baseline
+  only in the tailwind.} With a perfect forecast it saves 6.07\% (headwind 6 m/s), 2.10\% (tailwind 8 m/s),
+  2.82\% (rising 0.5 m/s) and 2.99\% (sinking 0.5 m/s) of fair energy against \ZW. Against \WO{} it saves
+  0.34\% in the tailwind and loses 1.40\%, 10.29\% and 0.62\% in the other three. All 15 of these flights are
+  clean (goal reached, within limits). In still air the numbers repeat Yuki's: 7571 J against 7558 and 7559 J.
+\item \textbf{Most of the gap to the measured-wind baseline is $\etaref$.} The plane holds height only where
+  $\etaref$ equals the marginal efficiency of the propulsion at the level-flight throttle. At each case's best
+  speed that efficiency is 0.433 to 0.495, not 0.45, so the plane climbs 17.6 m (headwind) or 25.3 m (rising),
+  or sinks 15.3 m (sinking), before the window reaches the goal. With $\etaref$ set to the matched value per case
+  these drifts drop to 0.9 to 3.4 m, and the result against \WO{} becomes $-0.14\%$ (headwind), $+1.77\%$ (rising) and
+  $-0.28\%$ (sinking). A residual climb of 3 to 6 m remains in still air, the tailwind and rising air; its cause is not known.
+\item \textbf{The 11 m goal miss is geometry, not a controller error.} A plane that drifted up or down arrives
+  at the edge of the goal cone. The run stops 20 m from the goal, and on the cone edge that happens about 16.3 m
+  short horizontally and 11.6 m off vertically. The headwind flight stops 16.2 m short and +11.6 m high, which is
+  the cone edge to within 0.1 m.
+\item \textbf{$\lambda$ sits 1.8 to 7.5\% below the speed-to-fly table in every core case}, because it is set from
+  the plan's own energy per meter, and the plan is optimistic. It matters little: holding $\lambda$ at the
+  table value changes the saving by at most 0.08 points. Holding it at the still-air 5.11 J/m costs up to 35\%
+  in wind.
+\item \textbf{Forecast error mostly costs flights, not energy.} The energy MPC breaks a limit for more than
+  0.5 s in 46 of 265 forecast-error flights (26 of 55 in the tailwind). \WO{} fails 21 of 265 and \ZW{} 2 of 265.
+  Almost all failures are short dips below $\Vmin$: with a 2 s tolerance the energy MPC fails 3 of 265.
+  The savings against \ZW{} hold in the headwind and sinking air. Against \WO{}, which measures the true wind,
+  the energy MPC stays behind in most error settings.
+\item \textbf{In rising air of 1 m/s the energy MPC pays to climb.} It spends 3364 J of battery to climb to the
+  top of the goal cone, while the baselines spend 98 and 10 J. The height is worth nothing at the goal. With
+  $\etaref = 0.6$ the paid climb disappears and the energy MPC ends 119 J better than \WO.
+\end{itemize}
+
+\FloatBarrier
+\section{Setup and headline numbers}
+Uniform wind over the whole route. Start in trim at 100 m and 12.35 m/s, goal 1500 m ahead at the same
+altitude, the run stops within $R_G = 20$ m of the goal. Goal cone: $|z - z_G| \le R_G/2 + 0.1\,(x_G - x)$. All
+three controllers use $N = 20$, $\Delta t = 0.5$ s, actuator lag on.
+
+\begin{itemize}
+\item \ZW{} (ZW in tables) always flies 12.35 m/s.
+\item \WO{} (WO) flies the best speed for the wind it \emph{measured} over the last 5 s. It uses no forecast. In the
+  figures it is labelled ``baseline (wind plan)''.
+\item \texttt{energy} (E), the energy MPC, plans with the wind forecast. Under forecast error, \WO{} therefore sees the
+  true wind and the energy MPC does not.
+\end{itemize}
+
+Core cases (all seven questions): still air (reference), headwind 6 m/s, tailwind 8 m/s, rising 0.5 m/s,
+sinking 0.5 m/s. Extra cases (perfect forecast, plus errors of kind ``both'' at size 1 in Q6): headwind 3 m/s,
+tailwind 4 m/s, rising 1 m/s, sinking 1 m/s. In all, 1087 distinct flights (\texttt{summary.csv}).
+
+\textbf{Rules.} Fair energy is battery energy corrected for the height and speed gained, priced at
+$\etaref = 0.45$ for every flight. A flight \emph{fails} if it misses the goal, breaks a limit for more than 0.5 s,
+or errors. Savings are $100\,(E_{\text{base}} - E_{\text{energy}})/E_{\text{base}}$, positive when the energy
+MPC used less. They are given against each baseline separately and only over pairs where both flights are clean.
+In the tables a saving reads ``mean (clean pairs; baseline failures/energy failures)''. A perfect-forecast cell with no failure shows
+the single value. Perfect-forecast flights and forecast-error flights are never pooled. Solve times are wall-clock
+with 14 flights running in parallel, so they are not comparable to Yuki's.
+
+Tables 1--5 are the perfect-forecast flights of Q1 (energy MPC with $\lambda$ updating). ``Cruise'' is from $t = 20$ s
+to the moment the end of the planning window first passes the goal $x$. The standard run plots are in the appendix.
+
+\begin{table}[htbp]\caption{Still air, perfect forecast.}\tab{headline_still_air}\end{table}
+\begin{table}[htbp]\caption{Headwind 6 m/s, perfect forecast.}\tab{headline_headwind}\end{table}
+\begin{table}[htbp]\caption{Tailwind 8 m/s, perfect forecast.}\tab{headline_tailwind}\end{table}
+\begin{table}[htbp]\caption{Rising air 0.5 m/s, perfect forecast.}\tab{headline_rising_uniform}\end{table}
+\begin{table}[htbp]\caption{Sinking air 0.5 m/s, perfect forecast.}\tab{headline_sinking_uniform}\end{table}
+
+\begin{table}[htbp]\caption{Extra cases, perfect forecast. In rising air of 1 m/s both baselines have negative fair
+energy (the lift gives them height for free), so a percentage is not meaningful (n/m). There the energy MPC uses
+1661 J more than ZW and 2519 J more than WO. These cases appear only in the tables, not in any figure.}
+\tab{extra}\end{table}
+
+\FloatBarrier
+\section{The odd behaviours}
+Each item gives what we see, the proposed cause and a test that could have proved the cause wrong. Numbers are from
+\texttt{results/open\_questions/why/*.csv}, written by \texttt{experiments.open\_questions.why}.
+
+\subsection{Why does the plane climb in the headwind and in rising air, and sink in sinking air?}
+\textbf{Observation.} In cruise the energy MPC climbs 17.6 m in the headwind (to 141 m) and 25.3 m in rising air,
+and sinks 15.3 m in sinking air and 7.7 m in the tailwind (Table~\ref{tab:eta}). The baselines hold their
+altitude.
+
+\textbf{Cause.} The cost prices stored energy at $1/\etaref$ battery joules per joule. Holding height is optimal
+only where $\etaref$ equals the marginal efficiency $\eta(V,\delta_t)$ of the propulsion at the level-flight
+throttle. Above it, buying height pays (climb). Below it, selling height pays (sink). At each case's best speed that
+efficiency is 0.4708 (headwind), 0.4950 (rising), 0.4402 (sinking) and 0.4334 (tailwind). With $\etaref = 0.45$ the
+flown cruise point has $\eta$ between 0.446 and 0.452 in every case. The plane drifts until its throttle sits where
+$\eta = \etaref$, which is what the hypothesis predicts.
+
+\textbf{Test.} Rerun each case with $\etaref$ set to the matched value (fair energy still priced at 0.45). The large
+drifts go: 17.6 to 0.9 m (headwind), 25.3 to 3.4 m (rising), $-15.3$ to $-2.4$ m (sinking). The fair energy
+improves to within 0.3\% of \WO, and in rising air it beats \WO{} by 1.77\%.
+
+\textbf{What the test does not explain.} Matching $\etaref$ removes the large drifts, but not all the drift.
+A residual drift of 3 to 6 m remains, mostly a climb: +4.5 m (still air), +5.9 m (tailwind), +3.4 m (rising).
+Its cause is untested. In still air the matched value (0.4489) is almost 0.45, so the rerun is no test there. In the
+tailwind the lower $\etaref$ (0.4334) turned the 7.7 m sink into a 5.9 m climb and cost 22 J. Lowering $\etaref$
+makes height worth more, so the change goes in the predicted direction, but it overshoots. Matching at the flown
+cruise speed instead (level-trim $\eta$ = 0.4313 there) would lower $\etaref$ further and make the tailwind climb
+larger, not smaller.
+
+\begin{table}[htbp]\caption{$\etaref$ test, perfect forecast. ``Level thr.'' and ``$\eta$ there'': level-flight throttle and its
+marginal efficiency at the case's best speed; that $\eta$ is the matched $\etaref$. ``$\eta$ flown'': marginal
+efficiency at the median cruise airspeed and throttle with $\etaref = 0.45$. Drift: altitude change up to the moment the
+window passes the goal. ``Saved vs WO'' is with 0.45 / with the matched value. Source: \texttt{why/eta.csv}.}\label{tab:eta}
+\tab{why_eta}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/why_1.png}
+\caption{Altitude with $\etaref = 0.45$ and with the matched value, per core case. The y-axes differ per panel.}\end{figure}
+
+\subsection{Why is $\lambda$ below the speed-to-fly table value?}
+\textbf{Observation.} In cruise $\lambda$ is below the table value in every case: 8.85 against 9.16 J/m in the headwind,
+1.80 against 1.94 J/m in rising air (Table~\ref{tab:lam}, Fig.~\ref{fig:lambda}).
+
+\textbf{Cause.} $\lambda$ is set from the plan's own energy per meter, $(E_{used}-E_{credit})/(d_0-d_N)$. That number
+is below the table in all 8 cases where the table is above the $\lambda$ floor, by 1.2 to 7.5\%. The flown fair
+energy per meter, priced the same way, is within $-0.3$ to $+1.9\%$ of the table. So the plan is optimistic, not the
+table. In rising air of 1 m/s the plan's own value is $-1.55$ J/m, below the floor, so $\lambda$ stays clipped at
+1.00.
+
+\textbf{The end-of-window dive.} Every plan ends nose-down and faster \emph{relative to the air}: the plan's final
+air-relative flight-path angle $\gamma_a$ has a median of $-17.7$ to $-8.5^\circ$, and the plan gains 1.1 to 3.2 m/s
+over the window. In rising air this angle overstates the dive: level flight at 10.90 m/s is already
+$\gamma_a = -2.6^\circ$ in 0.5 m/s lift and $-5.3^\circ$ in 1 m/s lift. There, the plans end \emph{higher} than they
+start (+1.55 and +6.79 m). This is the same signature as Yuki's still-air finding (each plan borrows from a final
+dive the cost never pays for). Here, however, the link between the dive and the $\lambda$ gap is only a
+correlation. We did not run the test that would show cause, a window that must end in steady flight, because that
+option is not on \texttt{main}.
+
+\begin{table}[htbp]\caption{$\lambda$ against the table. ``Plan e/m'': the plan's own energy per meter, median over
+cruise; $\lambda$ equals it. ``Flown e/m'': fair energy per meter actually flown in cruise. ``Plan $\Delta z$,
+$\Delta V$, end $\gamma_a$'': medians over the cruise plans; $\gamma_a$ is air-relative. Source:
+\texttt{why/lambda.csv}.}\label{tab:lam}\tab{why_lambda}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.6\textwidth]{figures/why_2.png}
+\caption{Table value, the plan's own energy per meter, and what is flown, for all nine cases.}\end{figure}
+
+\subsection{Why does the plane fly near $\Vmin$ for most of the tailwind and rising-air flights?}
+\textbf{Observation.} In still air the speed comes within 0.5 m/s of $\Vmin$ (10.6 m/s) only after the window passes
+the goal (Yuki's pre-goal slow-down). In the tailwind it is ``near $\Vmin$'' for 56.3 s before that, and in rising
+air for 113.3 s (Table~\ref{tab:vmin}).
+
+\textbf{Cause.} The best speed sits at the planning limit $\Vmin + 0.3 = 10.9$ m/s. In rising air the best speed
+(10.6 m/s) is below the limit, so the planner flies at the limit, 10.90 m/s, and is near $\Vmin$ all along. The tailwind is a knife edge. The best
+speed is 11.2 m/s, the plane cruises at 11.07 m/s, and ``near $\Vmin$'' means below $\Vmin + 0.5 = 11.1$ m/s.
+The 56.3 s are counted because the cruise speed is 0.03 m/s under that threshold. So the tailwind number shows how close the best speed is to the limit, not that the plane
+slows down. In all other cases the slow flight starts within 6.3 s after the window passes the goal.
+
+\textbf{Test.} Time the first ``near $\Vmin$'' moment against the moment the window passes the goal. In the tailwind and in
+rising air it comes 56 to 119 s before it. In every other case it comes within 1 to 7 s after it, or never.
+
+\begin{table}[htbp]\caption{Time near $\Vmin$ (energy MPC, perfect forecast). ``Best $-$ limit'': best speed minus the
+planning limit $\Vmin+0.3$. Source: \texttt{why/vmin.csv}.}\label{tab:vmin}\tab{why_vmin}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/why_3.png}
+\caption{Airspeed of the energy MPC with the planning limit, the best speed and the moment the window passes the goal.}\end{figure}
+
+\subsection{Why does the energy MPC spend battery to climb in rising air of 1 m/s?}
+\textbf{Observation.} This is the largest surprise in the Q1 tables. In rising air of 1 m/s the energy MPC is the only controller that spends
+real battery: 3364 J, against 98 J (ZW) and 10 J (WO). It runs the motor (mean throttle 0.140) up to 165.8 m at
+$x = 936$ m, where the cone top is 166.4 m. Then it glides down along the cone top, giving the height away. Its fair
+energy is 2519 J worse than \WO.
+
+\textbf{Cause.} Wherever $\eta(V,\delta_t) > \etaref$, throttle turned into height earns more credit ($1/\etaref$ per stored
+joule) than it costs in battery, so the plan raises the throttle until $\eta = 0.45$. That throttle is far above the
+level-flight throttle at 10.90 m/s, which is $-0.055$: the lift alone more than holds the height. So the plane climbs.
+The height has no value because the goal is at the start altitude and the lift (1 m/s) exceeds the plane's sink. The
+plane gets back any height it needs for free, and everything it bought must be given up before the goal. The cone
+only sets how high the paid climb goes.
+
+\textbf{Tests.} (1) A prediction: the median marginal efficiency of the powered climb should be 0.45, and it is
+0.450. (2) With $\etaref = 0.6$, no lower than the largest marginal efficiency at zero throttle (0.600), no throttle
+buys height at a profit. The throttle drops to 0.001, the battery to 23 J, the peak to 120.8 m, and the fair energy
+to $-1279$ J, 119 J better than \WO.
+
+\begin{table}[htbp]\caption{Rising air 1 m/s, perfect forecast. ``Median $\eta$ powered'': marginal efficiency while
+the motor runs, up to the peak. Source: \texttt{why/rising.csv}.}\tab{why_rising}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.7\textwidth]{figures/why_4.png}
+\caption{Rising air 1 m/s: altitude with the goal-cone top, and throttle. ``eta 0.45'' and ``eta 0.6'' are the energy MPC.}\end{figure}
+
+\FloatBarrier
+\section{The open questions for steady wind}
+The questions are those of \texttt{docs/model\_and\_mpc.md}, flown with all three controllers. One script per
+question in \texttt{experiments/open\_questions/}.
+
+\subsection{Does the $\lambda$ update work?}
+Yes. It tracks the plan's own energy per meter within a few solves, and the minimum-progress constraint was
+almost never active (at most 0.5\% of the solves in any of the 99 energy-MPC flights of Q1). It sits 1.8 to 7.5\% below the
+table (Section 2.2). The bias costs little: with $\lambda$ held at the table value the saving changes by at most 0.08
+points (perfect forecast), and under scale errors the updating, table and oracle values agree within 0.1 points.
+Holding $\lambda$ at the still-air 5.11 J/m is a real loss in wind: $-8.86\%$ (headwind) and $-35.39\%$ (rising)
+against \WO. Near the goal $\lambda$ rises above the table (to 9.4 in the headwind, 4.2 in rising air) once the
+window reaches the goal (Fig.~\ref{fig:lambda}).
+
+\begin{table}[htbp]\caption{Q1, perfect forecast. Saving against ZW (first three) and WO (last three) for $\lambda$ updating,
+fixed at 5.11 J/m and fixed at the table value. Extra cases fly the updating variant only.}\tab{q1_perfect}\end{table}
+\begin{table}[htbp]\caption{Q1, scale errors (size 1, seeds 1--5). Oracle: $\lambda$ fixed at the table value for the wind the
+flight actually met. In the tailwind the energy MPC fails 4 of 5 flights and \WO{} 3 of 5 (short dips below $\Vmin$),
+so the means come from one pair or none.}\tab{q1_error}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.75\textwidth]{figures/lambda.png}
+\caption{$\lambda$ over time (perfect forecast) against the speed-to-fly table value. The y-axes are not shared:
+each panel has its own scale.}\label{fig:lambda}\end{figure}
+
+\subsection{How sensitive is it to $\etaref$?}
+Very, as in still air. Of 0.35, 0.45 and 0.6, 0.45 gives the lowest fair energy in every case. At 0.35 the plane climbs to the cone
+top and the flight fails in 4 of 5 cases (+16.5 to +186\% fair energy). At 0.6 it sinks to the bottom edge of the
+cone (+4.5 to +13.0\%, and the headwind flight fails). But Section 2.1 shows that 0.45 is not the best value
+for any wind case. The right value depends on the wind, between 0.433 and 0.495 for these cases.
+
+\begin{table}[htbp]\caption{Q2, perfect forecast. Fair energy always priced at 0.45. ``Clean'': goal reached within
+limits.}\tab{q2}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.85\textwidth]{figures/eta_ref.png}
+\caption{Altitude per $\etaref$ and case, and fair energy relative to $\etaref = 0.45$ (bottom right). In the
+bottom-right panel the colours stand for \emph{cases}; they reuse the colours of the $\etaref$ variants in the other
+panels, so do not read them across panels.}\end{figure}
+
+\subsection{Is a 10 s window long enough?}
+It depends on the wind. $N = 20$ is best of 10/20/40 in still air and in the headwind, and ties $N = 40$ in the
+tailwind (4491 against 4493 J). In rising air a longer window helps: $N = 40$ saves 7.45\% against ZW and loses
+only 4.92\% to WO, against $-10.29\%$ for $N = 20$. In sinking air the shortest window is best: $N = 10$ gives 11702 J, level
+with WO (+0.03\%). Worst solve times exceed the 500 ms step in still air ($N = 20$, 40), in the headwind ($N = 10$, 40) and,
+for ZW, in the headwind too, so with 14 flights in parallel they say little.
+
+\begin{table}[htbp]\caption{Q3, perfect forecast. Each energy flight is compared with the baselines flown at the same $N$.}\tab{q3}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/horizon.png}
+\caption{Fair energy (top) and worst solve time (bottom) against $N$. The y-axes are not shared: each panel has its
+own scale.}\end{figure}
+
+\subsection{Does it reach the goal reliably?}
+With a perfect forecast, yes. All 30 flights with the goal 30 m above or below the start are clean. With forecast
+errors (seeds 1--3) the baselines are clean in all 30 flights. The energy MPC fails 5 of 30, all by breaking a limit:
+1 in the headwind with the goal below, 1 in the tailwind with the goal above, and all 3 in the tailwind with the goal below.
+
+\textbf{The 11 m miss.} The energy MPC arrives about 11 m off the goal altitude in most cases (Tables 2--5, 18). This is
+the geometry of the goal and the cone, not an error. The run stops at 20 m from the goal. If the plane is on the cone
+edge, $|z - z_G| = 10 + 0.1\,(x_G - x)$, and the stop circle meets the cone edge at $x_G - x \approx 16.3$ m and
+$|z - z_G| \approx 11.6$ m. Table~\ref{tab:goal} checks this with the flights. The headwind flight stops 16.2 m short and
++11.6 m high, 0.1 m inside the cone edge. Rising and sinking air are within 2 m of it. Still air and the tailwind
+drift less, and they stop well inside the cone. Yuki saw the same in still air with the goal $\pm 50$ m away ($\mp$11 m).
+
+\begin{table}[htbp]\caption{Where the energy MPC stops (perfect forecast, goal at the start altitude). ``Margin'': cone half-height at the
+stop minus $|z - z_G|$.}\label{tab:goal}\tab{goal_geometry}\end{table}
+
+\begin{table}[htbp]\caption{Q4, goal 30 m above or below the start. ``Clean'': clean flights / flights. Error flights:
+kind ``both'', size 1, seeds 1--3.}\tab{q4}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.55\textwidth]{figures/goal.png}
+\caption{Altitude with the goal 30 m above (left) and below (right). Thick: perfect forecast; thin: error seeds;
+cross: failed flight. Still air is in the table only, not in the figure.}\end{figure}
+
+\subsection{Does the cost match the metric?}
+Not in steady wind. The energy MPC arrives with stored energy the metric credits at 0.45, and it spends time and
+energy on height it then gives away. Battery minus fair energy is +836 J in the headwind and +1416 J in rising air
+(it arrives high and has paid for the height), and $-701$ and $-845$ J in the tailwind and sinking air (it arrives
+low). After the window passes the goal, the headwind and rising-air flights glide down along the cone top with the
+motor off (0 J). In the tailwind and sinking air the energy MPC spends about what \WO{} spends over that stretch (491 against 498 J, 957 against 953 J). Time near $\Vmin$ is large only in the
+tailwind and rising air (Section 2.3).
+
+\begin{table}[htbp]\caption{Q5, perfect forecast. ``Near $\Vmin$'': seconds below $\Vmin + 0.5$. ``After window passes
+goal'': battery energy from the first step whose plan reaches $x_G$ to the end.}\tab{q5}\end{table}
+
+\subsection{How much forecast error can it handle?}
+Errors of kind ``scale'' (forecast wind times a random factor), ``added'' (a random wind added) and ``both'', at
+0.5, 1 and 2 times the default size ($\sigma_\varepsilon = 0.2$; 0.5/0.3 m/s, $\tau = 30$ s), seeds 1--5. Still air flies
+``added'' only.
+
+\begin{itemize}
+\item \textbf{Failures.} The energy MPC fails more often than either baseline (Table~\ref{tab:fail}). In the tailwind
+  26 of 55 error flights break a limit for more than 0.5 s; \WO{} fails 17 and \ZW{} none. 65 of the 69 failed
+  error flights (all controllers) include time below $\Vmin$. The other 4 are baselines in rising air of 1 m/s with too
+  steep a flight-path angle. None missed the goal. The breaches are short: at a 2 s tolerance the energy MPC fails 3 of 265.
+\item \textbf{Against \ZW} the saving holds or grows with error in the headwind (+6.07\% perfect, +12.95\% for
+  ``both'' at size 1) and in sinking air (+2.15 to +2.99\%, except $-1.15\%$ for ``both'' at size 2, from 3 pairs). In the tailwind it holds for small errors and the
+  larger sizes have few or no clean pairs. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-9.58\%$, $-5.76\%$).
+\item \textbf{Against \WO} the energy MPC stays behind in most settings. That is expected, because \WO{} measures the true wind and the
+  energy MPC plans with the wrong one. It is ahead mainly in the headwind at the larger sizes (+2.22\% at size 1 from 4
+  pairs, +8.81\% at size 2 from 1 pair).
+\item \textbf{Rising air.} The baselines' fair energy there is a few hundred joules, sometimes near zero, so single
+  seeds give savings of $\pm 10^2$ to $10^3$\%. The ``added'' and ``both'' means at size 2 (+320.68\%, $-180.84\%$,
+  +538.22\%) come from 2 or 3 pairs and are not a trend.
+\end{itemize}
+
+\begin{table}[htbp]\caption{Q6, saving against \ZW{} by error kind and size ($\tau = 30$ s). ``perfect'' is the same flight in every row.}\tab{q6_zw}\end{table}
+\begin{table}[htbp]\caption{Q6, saving against \WO.}\tab{q6_wo}\end{table}
+\begin{table}[htbp]\caption{Q6, correlation time $\tau$, kind ``both'', size 1. Still air at $\tau = 30$ s was not flown
+(its main grid is ``added'' only).}\tab{q6_tau}\end{table}
+\begin{table}[htbp]\caption{Q6, extra cases. ``n/m'': percentage not meaningful (baseline fair energy at or below zero).}\tab{q6_extra}\end{table}
+\begin{table}[htbp]\caption{Q6, failed forecast-error flights per controller at a breach tolerance of 0.5 / 1 / 2 s (perfect-forecast
+flights not counted). Source: \texttt{reports/uniform\_wind/failures\_by\_tolerance.csv}.}\label{tab:fail}\tab{q6_fail}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.62\textwidth]{figures/forecast_error.png}
+\caption{Saving against each baseline by error kind and size. Line: mean over clean pairs. Dots: seeds. Cross: no
+clean pair. The means hide how many pairs they come from. Read the pair counts in the tables above. For example,
+the tailwind ``scale'' point at size 1.0 is a single clean pair. The rising-air ``added'' and ``both'' panels use a symlog
+axis. Their outliers near $\pm 10^3\%$ come from baseline fair energy near zero, so read no trend from them.}\end{figure}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/forecast_error_failures.png}
+\caption{Failed forecast-error flights per case and controller for three breach tolerances (core cases).}\end{figure}
+
+\subsection{Does it stay stable?}
+Yes in these tests. With and without actuator lag the flights are nearly the same (fair energy within 10 J). The energy
+MPC's second-half airspeed spread (0.07 to 1.84 m/s) is the end of the flight, not an oscillation. In rising air it
+speeds up to about 18 m/s while gliding down along the cone top, and in still air it slows down at the goal. The airspeed changes direction once
+in every case except the headwind (3 times). There the speed dips to about 14.2 m/s at $t \approx 130$--145 s, as the
+plane reaches the top of its climb and starts down. The altitude drifts of Section 2.1 are not oscillations. Yuki's
+off-trim start test was not repeated here.
+
+\begin{table}[htbp]\caption{Q7, perfect forecast, lag on and off. Standard deviations over the second half of each flight.
+``E $V$ swings'': sign changes of $V$ minus its mean, with a 0.05 m/s band.}\tab{q7}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/stability.png}
+\caption{Airspeed and altitude with lag on (solid) and off (dashed). The y-axes are not shared.}\end{figure}
+
+\FloatBarrier
+\section{For the team}
+\begin{enumerate}
+\item \textbf{$\etaref$ per wind.} This is the largest lever in steady wind. Set from the forecast wind (the level-flight
+  throttle's marginal efficiency at the best speed, \texttt{flightlab.model.trim.eta\_ref}), it removes the large
+  drifts and brings the energy MPC to within 0.3\% of \WO, or ahead of it in rising air. It does not explain the
+  residual 3 to 6 m climb, and in the tailwind it overshoots. In strong lift, $\etaref$ must be at least the largest
+  marginal efficiency at zero throttle, or the plan buys height it cannot use (Section 2.4).
+\item \textbf{Option B: $\lambda$ from measured energy.} Set $\lambda$ from the fair energy per meter actually flown,
+  which here is within $-0.3$ to $+1.9\%$ of the table, instead of from the optimistic plan. This needs the team's
+  agreement and was not tested. Q1 suggests the gain in steady wind is small: the table value changes the saving by
+  at most 0.08 points.
+\item \textbf{Relation to Yuki's still-air findings.}
+  \begin{itemize}
+  \item \emph{End-of-window dive.} The same signature appears in every case: the plan's energy per meter is below
+    the table, and the plan ends faster and nose-down relative to the air. That is a correlation; no terminal
+    constraint was tested here.
+  \item \emph{Pre-goal slow-down.} Seen where the plane is near the goal altitude: still air (6.1 s near $\Vmin$),
+    headwind 3 m/s and tailwind 4 m/s (7.1 s each), sinking 0.5 m/s (1.6 s). In the headwind 6 m/s and in rising
+    air the plane is instead at the cone top and glides down with the motor off.
+  \item \emph{The corner in $d$.} The energy MPC's worst solves are again near the goal in still air (1880 ms with
+    $N = 20$). We did not test the rounding option, because it is not on \texttt{main}.
+  \end{itemize}
+\item \textbf{Tailwind margin.} The best speed in an 8 m/s tailwind is 0.3 m/s above the planning limit. Under
+  forecast error both wind-aware controllers then dip below $\Vmin$ (26 and 17 of 55 flights). This is consistent with
+  a too-small speed margin, but it was not tested.
+\end{enumerate}
+
+\FloatBarrier
+\section{Files and how to reproduce}
+\begin{itemize}
+\item \texttt{reports/uniform\_wind/figures/}: the figures. \texttt{summary.csv}: every metric of all 1087 flights,
+  with the question(s) that flew them. \texttt{failures\_by\_tolerance.csv}: Table~\ref{tab:fail}.
+\item \texttt{reports/uniform\_wind/tables/*.tex}: every table of this report and the summary, written by
+  \texttt{reports/uniform\_wind/tables.py}. That script also prints the few numbers in the text that are in no table
+  (flight counts, the rising-air level $\gamma_a$, the 1661/2519 J). Other numbers in the text are from
+  \texttt{results/open\_questions/q*/} and \texttt{why/}.
+\item To reproduce (about an hour on 14 workers):
+\end{itemize}
+{\small\begin{verbatim}
+python -m experiments.open_questions.q1_lambda --workers 14 --fresh
+python -m experiments.open_questions.q2_eta_ref --workers 14 --fresh
+python -m experiments.open_questions.q3_window --workers 14 --fresh
+python -m experiments.open_questions.q4_goal --workers 14 --fresh
+python -m experiments.open_questions.q7_stability --workers 14 --fresh
+python -m experiments.open_questions.q6_forecast_error --workers 14 --fresh
+python -m experiments.open_questions.q5_cost_metric
+python -m experiments.open_questions.why --workers 14
+python -m analysis.uniform_wind_figures      # figures, summary.csv, failures CSV
+python reports/uniform_wind/tables.py        # tables/*.tex
+cd reports/uniform_wind && pdflatex report.tex && pdflatex report.tex
+\end{verbatim}}
+See \texttt{reports/uniform\_wind/build.md}.
+
+\clearpage
+\appendix
+\FloatBarrier
+\section{Standard run plots}
+Output of \texttt{analysis.plots.plot\_run} for each core case, perfect forecast. The legend uses the raw controller names
+(\texttt{Baseline\_zero\_wind\_optimized}, \texttt{Baseline\_wind\_optimized}, \texttt{energy}). It overlaps
+the airspeed lines, and the end labels of the fair-energy panel overlap where curves meet. The plotting code is
+shared, so it was not changed.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.325\textwidth]{figures/run_still_air.png}
+\includegraphics[width=0.325\textwidth]{figures/run_headwind.png}
+\includegraphics[width=0.325\textwidth]{figures/run_tailwind.png}\\[4pt]
+\includegraphics[width=0.325\textwidth]{figures/run_rising_uniform.png}
+\includegraphics[width=0.325\textwidth]{figures/run_sinking_uniform.png}
+\caption{Top: still air, headwind 6 m/s, tailwind 8 m/s. Bottom: rising air 0.5 m/s, sinking air 0.5 m/s. Full-size versions are in the summary and in \texttt{figures/run\_<case>.png}.}\end{figure}
+
+\end{document}

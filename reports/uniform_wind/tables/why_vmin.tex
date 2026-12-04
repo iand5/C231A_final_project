@@ -1,0 +1,16 @@
+\begin{tabular}{lrrrrrrl}
+\toprule
+Case & Best $V$ & Best $-$ limit & Cruise $V$ & First near $V_{min}$ [s] & Window at goal [s] & Near $V_{min}$ before / after [s] & Verdict \\
+\midrule
+still air & 12.3 & +1.4 & 12.21 & 115.9 & 114.0 & 0.0 / 6.1 & starts at the goal window \\
+headwind 6 m/s & 14.8 & +3.9 & 14.78 & -- & 164.0 & 0.0 / 0.0 & never near $V_{min}$ \\
+tailwind 8 m/s & 11.2 & +0.3 & 11.07 & 12.3 & 68.5 & 56.3 / 9.0 & starts in cruise \\
+rising 0.5 m/s & 10.6 & $-$0.3 & 10.90 & 3.5 & 122.0 & 113.3 / 0.0 & starts in cruise \\
+sinking 0.5 m/s & 14.4 & +3.5 & 14.09 & 105.3 & 99.0 & 0.0 / 1.6 & starts at the goal window \\
+\midrule
+headwind 3 m/s & 13.3 & +2.4 & 13.19 & 141.0 & 139.5 & 0.0 / 7.1 & starts at the goal window \\
+tailwind 4 m/s & 11.6 & +0.7 & 11.48 & 88.7 & 87.5 & 0.0 / 7.1 & starts at the goal window \\
+rising 1 m/s & 10.6 & $-$0.3 & 10.90 & 3.1 & 106.0 & 83.0 / 0.0 & starts in cruise \\
+sinking 1 m/s & 16.2 & +5.3 & 15.77 & -- & 88.0 & 0.0 / 0.0 & never near $V_{min}$ \\
+\bottomrule
+\end{tabular}

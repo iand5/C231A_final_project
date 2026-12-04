@@ -1,0 +1,86 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage[most]{tcolorbox}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newtcolorbox{dark}{colback=black!88,colframe=black!88,coltext=white,arc=0pt,boxrule=0pt,
+  left=10pt,right=10pt,top=8pt,bottom=8pt,fontupper=\small}
+\newcommand{\Vmin}{V_{\mathrm{min}}}
+\newcommand{\etaref}{\eta_{\mathrm{ref}}}
+\newcommand{\casepage}[3]{%
+  \begin{center}\includegraphics[width=0.78\textwidth,height=0.62\textheight,keepaspectratio]{figures/run_#1.png}\end{center}
+  \vspace{-4pt}
+  \begin{dark}\textbf{Result for #2}\par\smallskip #3\end{dark}
+  \clearpage}
+
+\begin{document}
+\sloppy
+{\large\textbf{Steady wind: uniform horizontal and vertical wind}}\hfill Eric Lee, 4 December 2026\\
+{\small Code: \texttt{eric/uniform-wind-tests}, commit 884ad3d. Perfect forecast, $N = 20$, lag on. Fair energy priced at
+$\etaref = 0.45$. ZW = \texttt{Baseline\_zero\_wind\_optimized} (always 12.35 m/s); WO =
+\texttt{Baseline\_wind\_optimized} (best speed for the wind measured over the last 5 s). Savings are the energy MPC's,
+positive = it used less. Every flight on these pages is clean. Plots: \texttt{run\_case <case> --plot}; the legend shows the raw controller names.
+Details and sources: \texttt{report.pdf}.}
+
+\casepage{still_air}{still air}{The sanity check passes, as in Yuki's report. The energy MPC uses 7571 J of fair energy against 7558 J (ZW) and 7559 J (WO):
+$-0.18\%$ and $-0.17\%$. It cruises at 12.21 m/s with $\lambda$ at 4.96 J/m, climbs 3.0 m, and slows to the planning limit
+once the window reaches the goal (6.1 s near $\Vmin$).}
+
+\casepage{headwind}{headwind 6 m/s}{Energy MPC 13806 J: \textbf{+6.07\% against ZW, $-$1.40\% against WO}. It cruises at
+14.78 m/s, like WO (14.80), but climbs 17.6 m in cruise and peaks at 141 m. It then glides down the cone top with the motor
+off and stops 11.6 m high, on the cone edge (geometry, not an error). Cause: at this speed the true marginal efficiency
+is 0.471, not 0.45. With $\etaref$ matched it uses 13635 J ($-0.14\%$ against WO) and the climb is 0.9 m.}
+
+\casepage{tailwind}{tailwind 8 m/s}{Energy MPC 4491 J: \textbf{+2.10\% against ZW, +0.34\% against WO}. This is the only core
+case where it beats WO. It cruises at 11.07 m/s (best speed 11.2), just under the ``near $\Vmin$'' threshold of 11.1 m/s: a
+knife edge, so most of the 65 s counted near $\Vmin$ say how close the best speed is to the limit. It sinks 7.7 m and stops 7.8 m
+low. Under forecast error it fails 26 of 55 flights (WO 17, ZW 0), almost all through short dips below $\Vmin$.}
+
+\casepage{rising_uniform}{rising air 0.5 m/s}{Energy MPC 3287 J: \textbf{+2.82\% against ZW, $-$10.29\% against WO}. It flies at
+the planning limit, 10.90 m/s (best speed 10.6 is below it). With throttle 0.154 against WO's 0.093 it climbs 25.3 m and
+spends 4703 J of battery against 2992 J. At this speed the marginal efficiency at level throttle is 0.495. With $\etaref$
+matched it uses 2928 J, \textbf{+1.77\% against WO}. In 1 m/s lift the same mechanism makes it pay 3364 J to climb to the
+cone top. That height is worth nothing at the goal, and $\etaref = 0.6$ removes the paid climb.}
+
+\casepage{sinking_uniform}{sinking air 0.5 m/s}{Energy MPC 11779 J: \textbf{+2.99\% against ZW, $-$0.62\% against WO}. It
+cruises at 14.09 m/s (WO 14.40), sinks 15.3 m to 80 m, climbs back near the goal and stops 9.9 m low. The marginal
+efficiency at level throttle is 0.440 here. With $\etaref$ matched it uses 11740 J ($-0.28\%$ against WO).}
+
+\begin{dark}
+\textbf{Open questions, steady wind}\par\medskip
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.375\textwidth}>{\raggedright\arraybackslash}p{0.375\textwidth}@{}}
+\textbf{Question} & \textbf{Horizontal (headwind 6, tailwind 8)} & \textbf{Vertical (rising / sinking 0.5)}\\[2pt]
+Does the $\lambda$ update work? & Yes, but 3.4\% (headwind) and 2.6\% (tailwind) below the table: the plan is optimistic.
+ A $\lambda$ fixed at the table changes the saving by at most 0.07 points; fixed at 5.11 it loses 8.86\% to WO in the headwind. &
+ Yes, 7.5\% (rising) and 1.8\% (sinking) below the table. Fixed at 5.11: $-$35.39\% against WO in rising air. In 1 m/s lift
+ $\lambda$ sits at its floor.\\
+Sensitivity to $\etaref$ & High. 0.45 is the best of 0.35/0.45/0.6, but the matched value (0.471 headwind) cuts the climb
+ from 17.6 to 0.9 m. In the tailwind the matched 0.433 overshoots into a 5.9 m climb. &
+ High. Matched 0.495 (rising) turns $-$10.29\% into +1.77\% against WO. At 0.35 the rising flight fails and costs +186\%.\\
+Is 10 s long enough? & Yes: $N = 20$ is best in the headwind and ties $N = 40$ in the tailwind. &
+ Rising: $N = 40$ is better ($-$4.92\% against WO). Sinking: $N = 10$ is best (+0.03\% against WO).\\
+Reaches the goal? & Perfect forecast: yes. With errors and goal $\pm$30 m the energy MPC fails 5 of 12 flights (limit breaches);
+ the baselines fail none. The $\sim$11 m altitude miss is the cone edge at the 20 m stop circle. &
+ Yes, all clean. Rising air: +11.09\% against WO with the goal 30 m up, $-$28.09\% with it 30 m down.\\
+Cost matches metric? & No. Headwind: arrives 11.6 m high (+836 J of paid height). Tailwind: arrives 7.8 m low. &
+ No. Rising: arrives 11.0 m high (+1416 J of paid height). Sinking: 9.9 m low.\\
+Forecast error & Headwind: +6 to +25\% against ZW; against WO, which measures the true wind, behind except at large errors
+ (few clean pairs). Tailwind: 26 of 55 energy flights fail, almost all short dips below $\Vmin$. &
+ Sinking: +2 to +3\% against ZW, about $-$0.6 to +0.1\% against WO. Rising: $-$10 to $-$28\% against WO; the size-2 means are
+ noise (baseline energy near zero).\\
+Stable? & Yes. Lag on/off changes fair energy by less than 1 J. The headwind has one speed dip at the top of the climb. &
+ Yes. Lag changes fair energy by less than 10 J. The speed changes come at the end of the flight.\\
+\end{tabular}
+\par\medskip
+Failure rule: missed goal, or a limit broken for more than 0.5 s. Savings are against each baseline over clean pairs,
+and perfect-forecast and forecast-error flights are never pooled. Option B ($\lambda$ from measured energy) needs the team's agreement.
+\end{dark}
+
+\end{document}

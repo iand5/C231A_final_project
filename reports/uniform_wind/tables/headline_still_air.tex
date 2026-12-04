@@ -1,0 +1,20 @@
+\begin{tabular}{lrrr}
+\toprule
+ & Baseline, zero-wind speed & Baseline, measured-wind speed & Energy MPC \\
+\midrule
+Fair energy [J] & 7558 & 7559 & 7571 \\
+Battery energy [J] & 7558 & 7554 & 7625 \\
+Fair energy per meter [J/m] & 5.106 & 5.107 & 5.116 \\
+Energy MPC saving vs this baseline [\%] & $-$0.18 & $-$0.17 &  \\
+Flight time [s] & 119.8 & 120.3 & 121.9 \\
+Cruise airspeed, median [m/s] & 12.35 & 12.30 & 12.21 \\
+Cruise throttle, median [-] & 0.185 & 0.185 & 0.188 \\
+Altitude change in cruise [m] & +0.0 & +0.0 & +3.0 \\
+Lowest / highest altitude [m] & 100.0 / 100.0 & 100.0 / 100.0 & 100.0 / 103.6 \\
+Final altitude error [m] & +0.00 & +0.00 & +2.45 \\
+Lowest airspeed [m/s] & 12.35 & 12.30 & 10.89 \\
+Solve time, mean / worst [ms] & 47 / 243 & 46 / 637 & 95 / 1880 \\
+Failed solves & 0 & 0 & 0 \\
+Clean (goal reached, within limits) & yes & yes & yes \\
+\bottomrule
+\end{tabular}
