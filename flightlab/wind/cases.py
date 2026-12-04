@@ -47,6 +47,16 @@ def tailwind(speed=8.0, goal_dz=0.0):
     return Case("tailwind", description, WindField(Uniform(wx=speed)), goal=goal)
 
 
+def rising_uniform(wz=0.5, goal_dz=0.0):
+    description, goal = _uniform_goal(goal_dz, f"Steady {wz:g} m/s rising air.")
+    return Case("rising_uniform", description, WindField(Uniform(wz=wz)), goal=goal)
+
+
+def sinking_uniform(wz=0.5, goal_dz=0.0):
+    description, goal = _uniform_goal(goal_dz, f"Steady {wz:g} m/s sinking air.")
+    return Case("sinking_uniform", description, WindField(Uniform(wz=-wz)), goal=goal)
+
+
 def headwind_light():
     c = headwind(3.0)
     c.name = "headwind_light"
@@ -82,6 +92,7 @@ def mixed():
 
 
 CASES = {f.__name__: f for f in [still_air, headwind, headwind_light, tailwind, tailwind_light,
+                                   rising_uniform, sinking_uniform,
                                    rising_air, sinking_air, goal_altitude, mixed]}
 NUMBERS = {1: "still_air", 2: "headwind", 3: "tailwind", 4: "rising_air", 5: "sinking_air",
            6: "goal_altitude"}

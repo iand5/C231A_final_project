@@ -11,13 +11,42 @@ from pathlib import Path
 
 import numpy as np
 
-from energy_mpc.model import params as P
+from flightlab.model import params as P
 
 ROOT = Path("results/open_questions")
-CASES = ("still_air", "headwind", "tailwind")
-FORECAST_WX = {"still_air": 0.0, "headwind": -6.0, "tailwind": 8.0}
+BASELINES = ("Baseline_zero_wind_optimized", "Baseline_wind_optimized")
+ENERGY = "energy"
+CONTROLLERS = BASELINES + (ENERGY,)
+CORE_CASES = ("still_air", "headwind", "tailwind", "rising_uniform", "sinking_uniform")
+EXTRA_CASES = (("headwind_light", ()), ("tailwind_light", ()),
+               ("rising_uniform", (("wz", 1.0),)), ("sinking_uniform", (("wz", 1.0),)))
 SEEDS = (1, 2, 3, 4, 5)
 QUICK_T_END = 40.0
+
+
+def forecast_wind(case, case_kwargs=()):
+    """(wx, wz) of the case's forecast at the start point, as plain floats."""
+    from flightlab.wind import cases
+    c = cases.get(case, **dict(case_kwargs))
+    w, _ = c.forecast(float(c.s0[0]), float(c.s0[1]))
+    return float(w[0]), float(w[1])
+
+
+def table_lambda(wx, wz):
+    """Speed-to-fly table energy per metre at (wx, wz), clipped into the controller's lambda range."""
+    from flightlab.model.speed_to_fly import best_energy_per_meter
+    from flightlab.mpc.energy import LAMBDA_RANGE
+    return float(np.clip(best_energy_per_meter(wx, wz), *LAMBDA_RANGE))
+
+
+def case_title(case, case_kwargs=()):
+    """Short display name for tables and figures, e.g. 'headwind 6 m/s', 'rising 1 m/s'."""
+    wx, wz = forecast_wind(case, case_kwargs)
+    if case == "still_air" or (wx == 0 and wz == 0):
+        return "still air"
+    if wz:
+        return f"{'rising' if wz > 0 else 'sinking'} {abs(wz):g} m/s"
+    return f"{'headwind' if wx < 0 else 'tailwind'} {abs(wx):g} m/s"
 
 
 def _fmt(v):
@@ -77,7 +106,7 @@ class Flight:
 
 
 def load_log(f):
-    from energy_mpc.simulator import Log
+    from flightlab.simulator import Log
     return Log.load(f.path())
 
 
@@ -178,10 +207,10 @@ def run_all(flights, workers=8, fresh=False):
 
 
 def failed(row):
-    return bool(row["error"] or not row["reached goal"] or not row["within limits"])
+    return bool(row.get("error") or not row["reached goal"] or not row["within limits"])
 
 
-def clean_savings(rows, group_by):
+def clean_savings(rows, group_by, baseline):
     """Energy-vs-baseline saving per (group, variant), over seeds where both flights are clean.
 
     Counting rule: every energy row is counted. It adds to "energy failures" if it failed, and to
@@ -190,7 +219,7 @@ def clean_savings(rows, group_by):
     key = lambda r: (tuple(r[g] for g in group_by), r["variant"])
     base = {}
     for r in rows:
-        if r["controller"] == "baseline":
+        if r["controller"] == baseline:
             k = (key(r)[0], r["seed"])
             if k in base:
                 raise ValueError(f"duplicate baseline for group {k[0]}, seed {k[1]}: "
@@ -198,7 +227,7 @@ def clean_savings(rows, group_by):
             base[k] = r
     cells = {}
     for r in rows:
-        if r["controller"] == "energy":
+        if r["controller"] == ENERGY:
             cells.setdefault(key(r), []).append(r)
     out = []
     for (grp, variant), ens in cells.items():
@@ -213,10 +242,15 @@ def clean_savings(rows, group_by):
                     / b["fair energy [J]"]
         vals = list(per_seed.values())
         out.append(dict(zip(group_by, grp)) | {
-            "variant": variant, "pairs clean": len(vals),
+            "variant": variant, "vs": baseline, "pairs clean": len(vals),
             "mean saving [%]": float(np.mean(vals)) if vals else float("nan"),
             "savings per seed": per_seed, "baseline failures": nb, "energy failures": ne})
     return out
+
+
+def savings_all(rows, group_by):
+    """clean_savings against each baseline, concatenated."""
+    return [s for b in BASELINES for s in clean_savings(rows, group_by, b)]
 
 
 def write_table(rows, path):

@@ -15,14 +15,14 @@ def test_run_path_tau_label():
 
 def test_fly_records_tau():
     from experiments.run_case import fly
-    log = fly("headwind", "baseline", seed=1, tau=10.0, t_end=2.0, save=False)
+    log = fly("headwind", "Baseline_wind_optimized", seed=1, tau=10.0, t_end=2.0, save=False)
     assert log.meta["tau"] == 10.0
 
 
 # ---- Task 2: limit-breach metrics ----
 import numpy as np
 from analysis.metrics import limit_breaches, metrics
-from energy_mpc.simulator import Log
+from flightlab.simulator import Log
 
 
 def _log(z=None, V=None, gam=None, dt=0.02, n=500):
@@ -63,7 +63,7 @@ def test_metrics_contains_breach_keys():
 
 # ---- Task 3: goal override for the uniform cases ----
 def test_goal_dz():
-    from energy_mpc.wind import cases
+    from flightlab.wind import cases
     assert cases.get("headwind").goal == (1500.0, 100.0)
     assert cases.get("headwind", goal_dz=-30.0).goal == (1500.0, 70.0)
     assert cases.get(3, goal_dz=30.0).goal == (1500.0, 130.0)
@@ -76,6 +76,10 @@ import re
 from dataclasses import replace
 from experiments.open_questions.common import (Flight, clean_savings, progress_active_fraction,
                                                run_all)
+
+
+WO = "Baseline_wind_optimized"
+ZW = "Baseline_zero_wind_optimized"
 
 
 def _row(controller, seed, fair, reached=True, within=True):
@@ -105,16 +109,16 @@ def test_label_is_safe_filename():
 
 
 def test_perfect_label():
-    assert "perfect" in Flight("headwind", "baseline").label()
-    assert Flight("headwind", "baseline", seed=3, scale=0.0).label() == Flight("headwind", "baseline").label()
+    assert "perfect" in Flight("headwind", WO).label()
+    assert Flight("headwind", WO, seed=3, scale=0.0).label() == Flight("headwind", WO).label()
 
 
 def test_clean_savings_counts_failures():
-    rows = [_row("baseline", 1, 1000), _row("energy", 1, 900),
-            _row("baseline", 2, 1000), _row("energy", 2, 800, reached=False),
-            _row("baseline", 3, 1000, within=False), _row("energy", 3, 950)]
-    (s,) = clean_savings(rows, ("case",))
-    assert s["pairs clean"] == 1 and s["mean saving [%]"] == pytest.approx(10.0)
+    rows = [_row(WO, 1, 1000), _row("energy", 1, 900),
+            _row(WO, 2, 1000), _row("energy", 2, 800, reached=False),
+            _row(WO, 3, 1000, within=False), _row("energy", 3, 950)]
+    (s,) = clean_savings(rows, ("case",), WO)
+    assert s["pairs clean"] == 1 and s["vs"] == WO and s["mean saving [%]"] == pytest.approx(10.0)
     assert s["energy failures"] == 1 and s["baseline failures"] == 1
 
 
@@ -139,7 +143,7 @@ def test_run_all_same_path_flies_once_keeps_variants():
 
 def test_group_by_path_and_fan_out():
     from experiments.open_questions.common import fan_out, group_by_path
-    fl = [Flight("headwind", "baseline", seed=1), Flight("headwind", "baseline", seed=2),
+    fl = [Flight("headwind", WO, seed=1), Flight("headwind", WO, seed=2),
           Flight("headwind", "energy", seed=1, variant="x"),
           Flight("headwind", "energy", seed=1, variant="y")]
     first, idx = group_by_path(fl)
@@ -158,13 +162,13 @@ def test_save_atomic_leaves_no_temp(tmp_path):
 
 
 def test_clean_savings_duplicate_baseline_raises():
-    rows = [_row("baseline", 1, 1000), _row("baseline", 1, 990), _row("energy", 1, 900)]
+    rows = [_row(WO, 1, 1000), _row(WO, 1, 990), _row("energy", 1, 900)]
     with pytest.raises(ValueError, match="seed 1"):
-        clean_savings(rows, ("case",))
+        clean_savings(rows, ("case",), WO)
 
 
 def test_clean_savings_energy_without_baseline():
-    (s,) = clean_savings([_row("energy", 1, 900)], ("case",))
+    (s,) = clean_savings([_row("energy", 1, 900)], ("case",), WO)
     assert s["pairs clean"] == 0 and s["baseline failures"] == 1 and s["energy failures"] == 0
 
 
@@ -400,7 +404,7 @@ def test_energy_after_plan_passes_goal():
     Flight("tailwind", "energy", seed=2, scale=2.0, kind="added", tau=120.0, lag=False, t_end=40.0,
            case_kwargs=(("goal_dz", -30.0),),
            controller_kwargs=(("eta_ref", 0.35), ("update_lambda", False)), variant="eta 0.35"),
-    Flight("headwind", "baseline", seed=None, tau=10.0, case_kwargs=(("goal_dz", 30.0),),
+    Flight("headwind", WO, seed=None, tau=10.0, case_kwargs=(("goal_dz", 30.0),),
            variant="perfect"),
     Flight("still_air", "energy", controller_kwargs=(("N", 40),), variant="N 40"),
 ])
@@ -408,3 +412,71 @@ def test_flight_from_row_round_trip(f):
     row = f.settings() | {"variant": f.variant, "fair energy [J]": 1.0, "error": ""}
     g = Flight.from_row(row)
     assert g == f and g.path() == f.path()
+
+
+# ---- Task 1 (uniform-wind report): vertical cases, three controllers ----
+def test_vertical_cases():
+    from flightlab.wind import cases
+    w, _ = cases.get("rising_uniform").forecast(0, 100)
+    assert w[0] == 0 and w[1] == pytest.approx(0.5)
+    w, _ = cases.get("sinking_uniform", wz=1.0).forecast(0, 100)
+    assert w[1] == pytest.approx(-1.0)
+    assert cases.get("rising_uniform", goal_dz=-30).goal[1] == 70
+    assert "rising_uniform" in cases.CASES and "sinking_uniform" in cases.CASES
+
+
+def test_forecast_wind():
+    from experiments.open_questions.common import forecast_wind
+    assert forecast_wind("headwind") == (-6.0, 0.0)
+    assert forecast_wind("rising_uniform", (("wz", 1.0),)) == (0.0, 1.0)
+    assert forecast_wind("still_air") == (0.0, 0.0)
+
+
+def test_table_lambda_clipped():
+    from experiments.open_questions.common import table_lambda
+    assert table_lambda(0, 1.0) == 1.0
+    assert abs(table_lambda(-6, 0) - 9.2) < 0.1
+
+
+def test_case_kwargs_change_path():
+    from experiments.open_questions.common import ENERGY
+    assert Flight("rising_uniform", ENERGY).path() !=         Flight("rising_uniform", ENERGY, case_kwargs=(("wz", 1.0),)).path()
+
+
+def test_scale_error_acts_on_vertical_wind():
+    from experiments.run_case import fly
+    log = fly("rising_uniform", WO, seed=1, kind="scale", scale=1, t_end=5, save=False)
+    assert np.max(np.abs(np.asarray(log.w)[:, 1] - 0.5)) > 1e-3
+
+
+def _three(seed, zw, wo, en, skip_zw=False):
+    rows = [_row(WO, seed, wo), _row("energy", seed, en)]
+    if not skip_zw:
+        rows.append(_row(ZW, seed, zw))
+    return rows
+
+
+def test_savings_vs_each_baseline():
+    from experiments.open_questions.common import savings_all
+    rows = _three(1, 1000, 800, 720) + _three(2, 1000, 800, 600)
+    out = {r["vs"]: r for r in savings_all(rows, ("case",))}
+    assert len(out) == 2
+    assert out[ZW]["mean saving [%]"] == pytest.approx((28 + 40) / 2)
+    assert out[WO]["mean saving [%]"] == pytest.approx((10 + 25) / 2)
+
+
+def test_savings_missing_one_baseline():
+    from experiments.open_questions.common import savings_all
+    rows = _three(1, 1000, 800, 720) + _three(2, 1000, 800, 600, skip_zw=True)
+    out = {r["vs"]: r for r in savings_all(rows, ("case",))}
+    assert out[ZW]["baseline failures"] == 1 and out[ZW]["pairs clean"] == 1
+    assert out[WO]["baseline failures"] == 0 and out[WO]["pairs clean"] == 2
+
+
+def test_savings_error_row_counts_as_failure():
+    from experiments.open_questions.common import savings_all
+    rows = _three(1, 1000, 800, 720)
+    rows.append({"case": "headwind", "variant": "", "controller": "energy", "seed": 2,
+                 "error": "RuntimeError: x"})
+    out = {r["vs"]: r for r in savings_all(rows, ("case",))}
+    assert out[WO]["energy failures"] == 1
