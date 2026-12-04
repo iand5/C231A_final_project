@@ -573,3 +573,43 @@ def test_window_passes_goal_time():
     assert window_passes_goal_time(log) == pytest.approx(2.0)
     assert np.isnan(window_passes_goal_time(_q5_log(plan_x=np.zeros(10))))
     assert np.isnan(window_passes_goal_time(_q5_log(with_plan=False)))
+
+
+# ---- Task 5: report figures (table-to-figure helpers on a tiny synthetic table) ----
+def _fig_row(ctrl, seed, scale, breach, case="headwind", kind="both", reached=True, variant="", **kw):
+    return {"case": case, "case_kwargs": {}, "controller": ctrl, "seed": seed, "scale": scale, "kind": kind,
+            "tau": 30.0, "lag": True, "t_end": 600.0, "controller_kwargs": {}, "variant": variant,
+            "reached goal": reached, "within limits": breach <= 0.5, "longest limit breach [s]": breach,
+            "fair energy [J]": 100.0 if ctrl != "energy" else 90.0, "error": ""} | kw
+
+
+def test_report_figure_helpers(tmp_path, monkeypatch):
+    import csv
+    from analysis import uniform_wind_figures as uf
+    from experiments.open_questions.common import CONTROLLERS
+    monkeypatch.setattr(uf, "FIG", tmp_path / "figures")
+    rows = []
+    for c in CONTROLLERS:
+        rows.append(_fig_row(c, None, 0.0, 0.0, kind="scale"))               # perfect: never counted
+        rows.append(_fig_row(c, 1, 1.0, 0.0))
+        rows.append(_fig_row(c, 2, 1.0, 0.8 if c == "energy" else 0.0))
+        rows.append(_fig_row(c, 3, 1.0, 1.5 if c == "energy" else 0.0, reached=c != "energy"))
+    fail = {(r["controller"], r["tolerance [s]"]): r for r in uf.failures_by_tolerance(rows)}
+    assert fail[("energy", 0.5)]["flights"] == 3                              # error flights only
+    assert [fail[("energy", t)]["failures"] for t in uf.TOLERANCES] == [2, 1, 1]
+    assert [fail[("Baseline_wind_optimized", t)]["failures"] for t in uf.TOLERANCES] == [0, 0, 0]
+    assert fail[("energy", 1.0)]["failures"] == 1                             # 1.5 s breach is the goal miss
+    # summary: the same flight in two tables is one row, listing both
+    s = uf.summary_rows({"q1": rows[:2], "q2": [dict(rows[1], variant="eta 0.45")]})
+    assert len(s) == 2
+    assert next(r for r in s if r["seed"] == 1)["question"] == "q1;q2"
+    assert next(r for r in s if r["seed"] == 1)["variant"] == "eta 0.45"
+    # CSV round trip keeps types
+    path = tmp_path / "t.csv"
+    uf.write_csv(rows, path)
+    back = uf.read_rows(path)
+    assert back[0]["seed"] is None and back[1]["seed"] == 1 and back[1]["case_kwargs"] == {}
+    assert back[1]["lag"] is True and back[10]["longest limit breach [s]"] == 0.8
+    # figures from the helpers
+    assert uf.figure_failures(uf.failures_by_tolerance(rows)).exists()
+    assert uf.figure_forecast_error(rows).exists()

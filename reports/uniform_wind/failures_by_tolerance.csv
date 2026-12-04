@@ -1,0 +1,82 @@
+case,case_kwargs,controller,tolerance [s],failures,flights
+still_air,{},Baseline_zero_wind_optimized,0.5,0,25
+still_air,{},Baseline_zero_wind_optimized,1.0,0,25
+still_air,{},Baseline_zero_wind_optimized,2.0,0,25
+still_air,{},Baseline_wind_optimized,0.5,0,25
+still_air,{},Baseline_wind_optimized,1.0,0,25
+still_air,{},Baseline_wind_optimized,2.0,0,25
+still_air,{},energy,0.5,3,25
+still_air,{},energy,1.0,1,25
+still_air,{},energy,2.0,1,25
+headwind,{},Baseline_zero_wind_optimized,0.5,0,55
+headwind,{},Baseline_zero_wind_optimized,1.0,0,55
+headwind,{},Baseline_zero_wind_optimized,2.0,0,55
+headwind,{},Baseline_wind_optimized,0.5,2,55
+headwind,{},Baseline_wind_optimized,1.0,1,55
+headwind,{},Baseline_wind_optimized,2.0,0,55
+headwind,{},energy,0.5,8,55
+headwind,{},energy,1.0,5,55
+headwind,{},energy,2.0,1,55
+tailwind,{},Baseline_zero_wind_optimized,0.5,0,55
+tailwind,{},Baseline_zero_wind_optimized,1.0,0,55
+tailwind,{},Baseline_zero_wind_optimized,2.0,0,55
+tailwind,{},Baseline_wind_optimized,0.5,17,55
+tailwind,{},Baseline_wind_optimized,1.0,4,55
+tailwind,{},Baseline_wind_optimized,2.0,0,55
+tailwind,{},energy,0.5,26,55
+tailwind,{},energy,1.0,12,55
+tailwind,{},energy,2.0,0,55
+rising_uniform,{},Baseline_zero_wind_optimized,0.5,0,55
+rising_uniform,{},Baseline_zero_wind_optimized,1.0,0,55
+rising_uniform,{},Baseline_zero_wind_optimized,2.0,0,55
+rising_uniform,{},Baseline_wind_optimized,0.5,0,55
+rising_uniform,{},Baseline_wind_optimized,1.0,0,55
+rising_uniform,{},Baseline_wind_optimized,2.0,0,55
+rising_uniform,{},energy,0.5,5,55
+rising_uniform,{},energy,1.0,0,55
+rising_uniform,{},energy,2.0,0,55
+sinking_uniform,{},Baseline_zero_wind_optimized,0.5,0,55
+sinking_uniform,{},Baseline_zero_wind_optimized,1.0,0,55
+sinking_uniform,{},Baseline_zero_wind_optimized,2.0,0,55
+sinking_uniform,{},Baseline_wind_optimized,0.5,0,55
+sinking_uniform,{},Baseline_wind_optimized,1.0,0,55
+sinking_uniform,{},Baseline_wind_optimized,2.0,0,55
+sinking_uniform,{},energy,0.5,3,55
+sinking_uniform,{},energy,1.0,2,55
+sinking_uniform,{},energy,2.0,1,55
+headwind_light,{},Baseline_zero_wind_optimized,0.5,0,5
+headwind_light,{},Baseline_zero_wind_optimized,1.0,0,5
+headwind_light,{},Baseline_zero_wind_optimized,2.0,0,5
+headwind_light,{},Baseline_wind_optimized,0.5,0,5
+headwind_light,{},Baseline_wind_optimized,1.0,0,5
+headwind_light,{},Baseline_wind_optimized,2.0,0,5
+headwind_light,{},energy,0.5,0,5
+headwind_light,{},energy,1.0,0,5
+headwind_light,{},energy,2.0,0,5
+tailwind_light,{},Baseline_zero_wind_optimized,0.5,0,5
+tailwind_light,{},Baseline_zero_wind_optimized,1.0,0,5
+tailwind_light,{},Baseline_zero_wind_optimized,2.0,0,5
+tailwind_light,{},Baseline_wind_optimized,0.5,0,5
+tailwind_light,{},Baseline_wind_optimized,1.0,0,5
+tailwind_light,{},Baseline_wind_optimized,2.0,0,5
+tailwind_light,{},energy,0.5,1,5
+tailwind_light,{},energy,1.0,0,5
+tailwind_light,{},energy,2.0,0,5
+rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,0.5,2,5
+rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,1.0,1,5
+rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,2.0,0,5
+rising_uniform,{'wz': 1.0},Baseline_wind_optimized,0.5,2,5
+rising_uniform,{'wz': 1.0},Baseline_wind_optimized,1.0,0,5
+rising_uniform,{'wz': 1.0},Baseline_wind_optimized,2.0,0,5
+rising_uniform,{'wz': 1.0},energy,0.5,0,5
+rising_uniform,{'wz': 1.0},energy,1.0,0,5
+rising_uniform,{'wz': 1.0},energy,2.0,0,5
+sinking_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,0.5,0,5
+sinking_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,1.0,0,5
+sinking_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,2.0,0,5
+sinking_uniform,{'wz': 1.0},Baseline_wind_optimized,0.5,0,5
+sinking_uniform,{'wz': 1.0},Baseline_wind_optimized,1.0,0,5
+sinking_uniform,{'wz': 1.0},Baseline_wind_optimized,2.0,0,5
+sinking_uniform,{'wz': 1.0},energy,0.5,0,5
+sinking_uniform,{'wz': 1.0},energy,1.0,0,5
+sinking_uniform,{'wz': 1.0},energy,2.0,0,5
