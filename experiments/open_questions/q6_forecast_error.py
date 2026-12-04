@@ -9,7 +9,11 @@ the flights that miss the goal, error, or breach a limit for longer than 0.5, 1 
 
     python -m experiments.open_questions.q6_forecast_error [--quick] [--workers 8] [--fresh]
 
---quick: headwind only, t_end=QUICK_T_END, seed 1, scales {0, 1}, kinds {scale, both}, tau {30, 120}.
+Top-up: after the main grid, every forecast-error group (scale > 0) with fewer than MIN_PAIRS clean pairs
+against either baseline flies seeds TOPUP_SEEDS as well, for all three controllers, so its mean rests on
+more flights.  The top-up is one round; a group can still end thin if most flights in it fail.
+
+--quick: headwind only, t_end=QUICK_T_END, seed 1, scales {0, 1}, kinds {scale, both}, tau {30, 120}; no top-up.
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -27,6 +31,8 @@ SCALES = (0.5, 1.0, 2.0)
 TAUS = (10.0, 30.0, 120.0)
 TOLERANCES = (0.5, 1.0, 2.0)
 GROUP = ("case", "case_kwargs", "kind", "scale", "tau")
+MIN_PAIRS = 4                      # a mean over fewer clean pairs than this gets the top-up seeds
+TOPUP_SEEDS = tuple(range(6, 16))
 KIND_COLOR = {"scale": "#4c78a8", "added": "#f58518", "both": "#54a24b"}
 
 
@@ -56,6 +62,20 @@ def flights(quick=False):
                 for seed in seeds:
                     out.append(Flight(seed=seed, kind="both", scale=1.0, tau=tau, **one))
     return out
+
+
+def thin_groups(sav, min_pairs=MIN_PAIRS):
+    """GROUP keys of forecast-error groups (scale > 0) with fewer than min_pairs clean pairs against
+    either baseline, each once, in a stable order."""
+    keys = {tuple(s[g] for g in GROUP) for s in sav if s["scale"] > 0 and s["pairs clean"] < min_pairs}
+    return sorted(keys, key=str)
+
+
+def topup_flights(groups, seeds=TOPUP_SEEDS, t_end=Flight.t_end):
+    """All three controllers x seeds for each (case, case_kwargs, kind, scale, tau) group."""
+    return [Flight(case=case, case_kwargs=tuple(sorted(dict(ck).items())), controller=ctrl, seed=seed,
+                   kind=kind, scale=scale, tau=tau, t_end=t_end)
+            for case, ck, kind, scale, tau in groups for ctrl in CONTROLLERS for seed in seeds]
 
 
 def failures_by_tolerance(rows, tolerances=TOLERANCES):
@@ -176,6 +196,11 @@ def plot_tau(sav, path):
 def main(argv=None):
     args = parser(__doc__).parse_args(argv)
     rows = run_all(flights(args.quick), args.workers, args.fresh)
+    thin = [] if args.quick else thin_groups(savings_all(rows, GROUP))
+    if thin:
+        print(f"top-up: {len(thin)} groups with < {MIN_PAIRS} clean pairs get seeds "
+              f"{TOPUP_SEEDS[0]}-{TOPUP_SEEDS[-1]}", flush=True)
+        rows += run_all(topup_flights(thin), args.workers, args.fresh)
     write_table(rows, OUT / "table.csv")
     write_table(failures_by_tolerance(rows), OUT / "failures_by_tolerance.csv")
     sav = savings_all(rows, GROUP)

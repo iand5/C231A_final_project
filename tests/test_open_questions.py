@@ -613,3 +613,19 @@ def test_report_figure_helpers(tmp_path, monkeypatch):
     # figures from the helpers
     assert uf.figure_failures(uf.failures_by_tolerance(rows)).exists()
     assert uf.figure_forecast_error(rows).exists()
+
+
+def test_q6_thin_groups_and_topup():
+    from experiments.open_questions import q6_forecast_error as q6
+    from experiments.open_questions.common import Kwargs
+    base = dict(case="tailwind", case_kwargs=Kwargs(()), kind="both", tau=30.0)
+    sav = [base | {"scale": 2.0, "pairs clean": 1, "vs": "a"},
+           base | {"scale": 2.0, "pairs clean": 5, "vs": "b"},      # same group: thin vs one baseline is enough
+           base | {"scale": 1.0, "pairs clean": 4, "vs": "a"},      # not thin
+           base | {"scale": 0.0, "pairs clean": 1, "vs": "a"}]      # perfect forecast: never topped up
+    groups = q6.thin_groups(sav)
+    assert groups == [("tailwind", Kwargs(()), "both", 2.0, 30.0)]
+    fl = q6.topup_flights(groups)
+    assert len(fl) == 3 * len(q6.TOPUP_SEEDS)
+    assert {f.seed for f in fl} == set(q6.TOPUP_SEEDS) and not set(q6.TOPUP_SEEDS) & {1, 2, 3, 4, 5}
+    assert {(f.kind, f.scale, f.tau) for f in fl} == {("both", 2.0, 30.0)}
