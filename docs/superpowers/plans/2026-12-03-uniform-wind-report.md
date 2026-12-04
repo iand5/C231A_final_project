@@ -98,7 +98,7 @@ Group keys keep the "never pool" rule: q1 (`case`, `case_kwargs`, `forecast`); q
 
 Figures keep today's layout with one more controller colour, using `analysis.plots.color(name)`, and one panel per core case. q1's λ figure draws the forecast table value and the oracle range as dashed lines.
 
-- [ ] **Step 1: Update the script tests** so each `flights()` set matches the table above. Assert the exact counts: q2 25, q3 45, q7 30, q4 120. For q6, assert that per wind core case the set holds 3 × 3 × 5 × 3 + 3 + 2 × 5 × 3 = 171 flights, and that no still-air flight has kind "scale". Keep the existing summary tests, updated for `vs`.
+- [ ] **Step 1: Update the script tests** so each `flights()` set matches the table above. Assert the exact counts: q2 25, q3 45, q7 30, q4 120. For q6, assert that per wind core case the set holds 3 × 3 × 5 × 3 + 3 + 2 × 5 × 3 = 168 flights, and that no still-air flight has kind "scale". Keep the existing summary tests, updated for `vs`.
 - [ ] **Step 2: Run** `python -m pytest tests/test_open_questions.py -q`. Expected: the updated tests FAIL.
 - [ ] **Step 3: Implement** the port.
 - [ ] **Step 4: Run** the tests. Expected: all PASS. Then run each script with `--quick --workers 6`. Expected: each exits 0 with `0 errors` and writes its table and figures.
@@ -106,7 +106,7 @@ Figures keep today's layout with one more controller colour, using `analysis.plo
 
 ### Task 3: Full runs (run by the controller session, not a subagent)
 
-- [ ] **Step 1:** Delete the old cache, after checking it is under `results/`: `rm -rf results/open_questions`. Then run, in order, `q1 q2 q3 q4 q7 q6 q5`, each `--workers 14 --fresh`, logging to `results/open_questions/full_run.log`. Expected: each prints `0 errors`, or failures that are recorded as flight failures.
+- [ ] **Step 1:** Move the old cache aside: `mv results/open_questions results/open_questions_v1` (kept, not deleted). Then run, in order, `q1 q2 q3 q4 q7 q6 q5`, each `--workers 14 --fresh`, logging to `results/open_questions/full_run.log`. Expected: each prints `0 errors`, or failures that are recorded as flight failures.
 - [ ] **Step 2:** Record in the ledger the flight counts, the wall time and any errors. No commit (results are git-ignored).
 
 ### Task 4: The "why" investigations
