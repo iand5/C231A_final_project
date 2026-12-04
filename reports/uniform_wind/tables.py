@@ -50,14 +50,20 @@ def f(v, n=0, sign=False):
     return s.replace("-", "$-$")
 
 
-def cell(s, perfect=False, pct=True):
-    """One saving row of a savings CSV -> table cell.  pct=False: the baseline's fair energy is at or
-    below zero (rising air 1 m/s), so a percentage is meaningless; the cell shows n/m and the counts."""
+def cell(s, perfect=False, jdiff=None):
+    """One saving row of a savings CSV -> table cell.  jdiff given: the baseline's fair energy is at or
+    below zero (rising air 1 m/s), so a percentage is not meaningful; the cell says so and shows the
+    energy MPC's fair energy minus the baseline's [J] (mean over the clean pairs) instead."""
     if s is None:
         return "not flown"
     m, n = s["mean saving [%]"], int(s["pairs clean"])
     b, e = int(s["baseline failures"]), int(s["energy failures"])
-    v = (f(m, 2, sign=True) if pct else "n/m") if n else "--"
+    if not n:
+        v = "--"
+    elif jdiff is None:
+        v = f(m, 2, sign=True)
+    else:
+        v = f"not meaningful (energy MPC {f(jdiff, 0, sign=True)} J)"
     if perfect and n == 1 and b == 0 and e == 0:
         return v
     return f"{v} ({n}; {b}/{e})"
@@ -66,6 +72,23 @@ def cell(s, perfect=False, pct=True):
 def pct_ok(case, kwargs):
     """False for rising air 1 m/s, where the baselines' fair energy is negative."""
     return not (case == "rising_uniform" and dict(kwargs).get("wz") == 1.0)
+
+
+def jdiff_pairs(rows, base):
+    """Mean energy-MPC minus baseline fair energy [J] over the seeds where both flights are clean."""
+    by = {}
+    for r in rows:
+        by.setdefault(r["seed"], {})[r["controller"]] = r
+    d = [fl[ENERGY]["fair energy [J]"] - fl[base]["fair energy [J]"] for fl in by.values()
+         if ENERGY in fl and base in fl and not failed(fl[ENERGY]) and not failed(fl[base])]
+    return float(np.mean(d)) if d else float("nan")
+
+
+def perfect_jdiff(q1p, case, kw, b):
+    """None where a percentage is fine, else energy MPC minus baseline fair energy [J], perfect forecast."""
+    if pct_ok(case, kw):
+        return None
+    return q1p[(case, kw, ENERGY)]["fair energy [J]"] - q1p[(case, kw, b)]["fair energy [J]"]
 
 
 def tabular(path, spec, header, rows, groups=()):
@@ -147,8 +170,8 @@ def extra(q1p, sav1):
         rs = {c: q1p[(case, kw, c)] for c in CONTROLLERS}
         e = rs[ENERGY]
         rows.append([title(case, kw)] + [f(rs[c]["fair energy [J]"]) for c in CONTROLLERS]
-                    + [cell(sav1.get((case, kw, "perfect", "updating", b)), perfect=True, pct=pct_ok(case, kw))
-                       for b in BASELINES]
+                    + [cell(sav1.get((case, kw, "perfect", "updating", b)), perfect=True,
+                            jdiff=perfect_jdiff(q1p, case, kw, b)) for b in BASELINES]
                     + [f(log_numbers(e)["cruise V"], 2), f(e["final altitude error [m]"], 1, sign=True),
                        f(e["lambda mean [J/m]"], 2)])
     tabular("extra", "lrrrrrrrr",
@@ -178,11 +201,12 @@ def q1_tables(q1p, sav1):
         e = q1p[(case, kw, ENERGY)]
         tab = why.table_lambda(*why.forecast_wind(case, kw))
         rows.append([title(case, kw), f(tab, 2), f(e["lambda mean [J/m]"], 2)]
-                    + [cell(sav1.get((case, kw, "perfect", v, b)), perfect=True, pct=pct_ok(case, kw))
+                    + [cell(sav1.get((case, kw, "perfect", v, b)), perfect=True,
+                            jdiff=perfect_jdiff(q1p, case, kw, b))
                        if (case, kw, "perfect", v, b) in sav1 else "--"
                        for b in BASELINES for v in variants])
     tabular("q1_perfect", "lrrrrrrrr",
-            ["Case", "Table $\\lambda$", "$\\lambda$ mean", "upd.", "5.11", "table", "upd.", "5.11", "table"],
+            ["Case", "Table $\\lambda$", "$\\lambda$ mean (whole flight)", "upd.", "5.11", "table", "upd.", "5.11", "table"],
             rows, groups=(len(CORE_CASES),))
     rows = []
     for case in WIND_CASES:
@@ -298,11 +322,16 @@ def q6_tables():
     tabular("q6_tau", "llrrr", ["Case", "vs", "$\\tau$ = 10 s", "$\\tau$ = 30 s", "$\\tau$ = 120 s"], rows,
             groups=tuple(range(2, len(rows), 2)))
     rows = []
+    q6rows = q("q6")
     for case, kw in EXTRA_CASES:
+        grp = lambda kind, scale: [r for r in q6rows if r["case"] == case and ck(r["case_kwargs"]) == kw
+                                   and r["kind"] == kind and r["scale"] == scale and r["tau"] == 30.0]
+        jd = lambda kind, scale, b: None if pct_ok(case, kw) else jdiff_pairs(grp(kind, scale), b)
         rows.append([title(case, kw)]
-                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True, pct=pct_ok(case, kw))
+                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True, jdiff=jd("scale", 0.0, b))
                        for b in BASELINES]
-                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)), pct=pct_ok(case, kw)) for b in BASELINES])
+                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)), jdiff=jd("both", 1.0, b))
+                       for b in BASELINES])
     tabular("q6_extra", "lrrrr", ["Case", "Perfect, vs ZW", "Perfect, vs WO", "Both $\\times 1$, vs ZW",
                                   "Both $\\times 1$, vs WO"], rows)
     fails = read_rows(ROOT_DIR / "reports" / "uniform_wind" / "failures_by_tolerance.csv")
@@ -413,11 +442,37 @@ def main():
     r1 = {c: q1p[("rising_uniform", (("wz", 1.0),), c)]["fair energy [J]"] for c in CONTROLLERS}
     print("rising 1 m/s: energy MPC fair energy minus ZW / WO [J]:",
           f"{r1[ENERGY] - r1[ZW]:.0f} / {r1[ENERGY] - r1[WO]:.0f}")
+    # Log-derived numbers quoted in the text (lambda near the goal, headwind speed dip, rising top speed).
+    for case in ("headwind", "rising_uniform", "sinking_uniform"):
+        lg = load_log(Flight.from_row(q1p[(case, (), ENERGY)]))
+        lam = np.asarray(lg.ctrl["lambda"], float)
+        print(f"{title(case)}: lambda at the end {lam[-1]:.2f} J/m, max {np.nanmax(lam):.2f} J/m")
+    lg = load_log(Flight.from_row(q1p[("headwind", (), ENERGY)]))
+    t, V = np.asarray(lg.t, float), lg.s[:, 2]
+    m = (t > 60) & (t < why._cruise_end(lg))
+    i = int(np.argmin(np.where(m, V, np.inf)))
+    print(f"headwind 6 m/s: lowest airspeed in cruise after 60 s {V[i]:.2f} m/s at t = {t[i]:.1f} s; "
+          f"altitude peak at t = {t[int(np.argmax(lg.s[:, 1]))]:.1f} s")
+    lg = load_log(Flight.from_row(q1p[("rising_uniform", (), ENERGY)]))
+    print(f"rising 0.5 m/s: top airspeed {lg.s[:, 2].max():.2f} m/s")
+    for kind, scale, tau in (("scale", 2.0, 30.0), ("both", 2.0, 30.0), ("both", 1.0, 10.0)):
+        g = [r for r in q6 if r["case"] == "tailwind" and r["controller"] == ENERGY and r["kind"] == kind
+             and r["scale"] == scale and r["tau"] == tau and r["seed"] is not None]
+        print(f"tailwind {kind} x{scale:g} tau {tau:g}: energy MPC flights {len(g)}, failed {sum(failed(r) for r in g)},"
+              f" missed goal {sum(not r['reached goal'] for r in g)}, below V_min > 0.5 s "
+              f"{sum(r['time below V_min [s]'] > 0.5 for r in g)}")
     err = [r for r in q6 if r["seed"] is not None and r["scale"] > 0 and failed(r)]
+    lims = ("time below V_min [s]", "time below Z_MIN [s]", "time above Z_MAX [s]", "time |gamma| over max [s]")
     print("Q6 failed error flights, all controllers:", len(err), "| with time below V_min:",
-          sum(r["time below V_min [s]"] > 0 for r in err), "| without (|gamma| only):",
-          [(title(r["case"], ck(r["case_kwargs"])), r["controller"]) for r in err
-           if r["time below V_min [s]"] == 0])
+          sum(r["time below V_min [s]"] > 0 for r in err))
+    cnt = {}
+    for r in err:
+        if r["time below V_min [s]"] == 0:
+            k = (title(r["case"], ck(r["case_kwargs"])), r["controller"],
+                 tuple(x.split(" [")[0] for x in lims if r[x] > 0))
+            cnt[k] = cnt.get(k, 0) + 1
+    for k, v in sorted(cnt.items()):
+        print("  failed without time below V_min:", k, v)
 
 
 if __name__ == "__main__":

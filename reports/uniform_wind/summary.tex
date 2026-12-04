@@ -22,10 +22,11 @@
 \begin{document}
 \sloppy
 {\large\textbf{Steady wind: uniform horizontal and vertical wind}}\hfill Eric Lee, 4 December 2026\\
-{\small Code: \texttt{eric/uniform-wind-tests}, commit 884ad3d. Perfect forecast, $N = 20$, lag on. Fair energy priced at
+{\small Code: \texttt{eric/uniform-wind-tests}, commit 967cfc9. Perfect forecast, $N = 20$, lag on. Fair energy priced at
 $\etaref = 0.45$. ZW = \texttt{Baseline\_zero\_wind\_optimized} (always 12.35 m/s); WO =
 \texttt{Baseline\_wind\_optimized} (best speed for the wind measured over the last 5 s). Savings are the energy MPC's,
-positive = it used less. Every flight on these pages is clean. Plots: \texttt{run\_case <case> --plot}; the legend shows the raw controller names.
+positive = it used less. Every flight on the five case pages is clean (the open-questions box also covers forecast-error flights, some of
+which fail). Plots: \texttt{run\_case <case> -{}-plot}; the legend shows the raw controller names.
 Details and sources: \texttt{report.pdf}.}
 
 \casepage{still_air}{still air}{The sanity check passes, as in Yuki's report. The energy MPC uses 7571 J of fair energy against 7558 J (ZW) and 7559 J (WO):
@@ -40,7 +41,8 @@ is 0.471, not 0.45. With $\etaref$ matched it uses 13635 J ($-0.14\%$ against WO
 \casepage{tailwind}{tailwind 8 m/s}{Energy MPC 4491 J: \textbf{+2.10\% against ZW, +0.34\% against WO}. This is the only core
 case where it beats WO. It cruises at 11.07 m/s (best speed 11.2), just under the ``near $\Vmin$'' threshold of 11.1 m/s: a
 knife edge, so most of the 65 s counted near $\Vmin$ say how close the best speed is to the limit. It sinks 7.7 m and stops 7.8 m
-low. Under forecast error it fails 26 of 55 flights (WO 17, ZW 0), almost all through short dips below $\Vmin$.}
+low. Under forecast error it fails 75 of 115 flights (WO 50, ZW 0), almost all through short dips below $\Vmin$; at the
+largest errors (scale and ``both'' $\times 2$, $\tau = 10$ s) it fails all 15 seeds.}
 
 \casepage{rising_uniform}{rising air 0.5 m/s}{Energy MPC 3287 J: \textbf{+2.82\% against ZW, $-$10.29\% against WO}. It flies at
 the planning limit, 10.90 m/s (best speed 10.6 is below it). With throttle 0.154 against WO's 0.093 it climbs 25.3 m and
@@ -57,9 +59,9 @@ efficiency at level throttle is 0.440 here. With $\etaref$ matched it uses 11740
 \renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.375\textwidth}>{\raggedright\arraybackslash}p{0.375\textwidth}@{}}
 \textbf{Question} & \textbf{Horizontal (headwind 6, tailwind 8)} & \textbf{Vertical (rising / sinking 0.5)}\\[2pt]
-Does the $\lambda$ update work? & Yes, but 3.4\% (headwind) and 2.6\% (tailwind) below the table: the plan is optimistic.
+Does the $\lambda$ update work? & Yes, but in cruise 3.4\% (headwind) and 2.6\% (tailwind) below the table: the plan is optimistic.
  A $\lambda$ fixed at the table changes the saving by at most 0.07 points; fixed at 5.11 it loses 8.86\% to WO in the headwind. &
- Yes, 7.5\% (rising) and 1.8\% (sinking) below the table. Fixed at 5.11: $-$35.39\% against WO in rising air. In 1 m/s lift
+ Yes, in cruise 7.5\% (rising) and 1.8\% (sinking) below the table. Fixed at 5.11: $-$35.39\% against WO in rising air. In 1 m/s lift
  $\lambda$ sits at its floor.\\
 Sensitivity to $\etaref$ & High. 0.45 is the best of 0.35/0.45/0.6, but the matched value (0.471 headwind) cuts the climb
  from 17.6 to 0.9 m. In the tailwind the matched 0.433 overshoots into a 5.9 m climb. &
@@ -71,10 +73,11 @@ Reaches the goal? & Perfect forecast: yes. With errors and goal $\pm$30 m the en
  Yes, all clean. Rising air: +11.09\% against WO with the goal 30 m up, $-$28.09\% with it 30 m down.\\
 Cost matches metric? & No. Headwind: arrives 11.6 m high (+836 J of paid height). Tailwind: arrives 7.8 m low. &
  No. Rising: arrives 11.0 m high (+1416 J of paid height). Sinking: 9.9 m low.\\
-Forecast error & Headwind: +6 to +25\% against ZW; against WO, which measures the true wind, behind except at large errors
- (few clean pairs). Tailwind: 26 of 55 energy flights fail, almost all short dips below $\Vmin$. &
- Sinking: +2 to +3\% against ZW, about $-$0.6 to +0.1\% against WO. Rising: $-$10 to $-$28\% against WO; the size-2 means are
- noise (baseline energy near zero).\\
+Forecast error & Headwind: +6 to +16\% against ZW; against WO, which measures the true wind, $-$1.5 to +6.2\%, ahead only at the
+ larger errors (3--4 clean pairs). Tailwind: 75 of 115 energy-MPC error flights fail (WO 50), almost all short dips below
+ $\Vmin$; all 15 seeds fail at the largest errors. Groups with fewer than 4 clean pairs were topped up to 15 seeds. &
+ Sinking: +2.15 to +2.99\% against ZW in every setting, $-$0.62 to +0.88\% against WO. Rising: $-$10 to $-$28\% against WO
+ up to size 1; the size-2 means are noise (baseline energy near zero).\\
 Stable? & Yes. Lag on/off changes fair energy by less than 1 J. The headwind has one speed dip at the top of the climb. &
  Yes. Lag changes fair energy by less than 10 J. The speed changes come at the end of the flight.\\
 \end{tabular}
