@@ -9,8 +9,10 @@ summary.md.  Reads the cached Q1 flights (run q1_lambda first) and flies a few n
 3. vmin  : in the tailwind and in rising air, is the slow flight the goal-window effect, or does it
            come from the best speed sitting at or below the planning limit V_min + 0.3?
 4. rising: rising air 1 m/s (picked from Q1, see summary.md): the energy MPC spends battery to climb
-           that the baselines get for free.  Hypothesis: below the level-flight throttle the marginal
-           efficiency is above eta_ref, so buying height is a profit in the cost.
+           that the baselines get for free.  Hypothesis: wherever eta(V, delta_t) > eta_ref, extra
+           throttle turned into height earns more credit (1/eta_ref per stored J) than the battery
+           it costs, so the plan raises the throttle until eta = eta_ref; that throttle is far above
+           the level-flight throttle (negative in 1 m/s lift), so the plane climbs.
 
     python -m experiments.open_questions.why [--workers 2] [--fresh]
 """
@@ -157,7 +159,8 @@ def item_eta(workers, fresh=False):
         lb = load_log(fb)
         Vc, dtc = _flown_cruise(lb)
         row |= {"cruise airspeed (eta 0.45) [m/s]": Vc, "cruise throttle (eta 0.45) [-]": dtc,
-                "eta at flown cruise point [-]": eta_ref(Vc, dtc)}
+                "eta at flown cruise point [-]": eta_ref(Vc, dtc),
+                "eta of level trim at flown cruise speed [-]": eta_ref(Vc, level_trim(Vc, wx, wz)[1])}
         for tag, f in (("eta 0.45", fb), ("eta matched", fa)):
             r = res[f.path()]
             if r["error"]:
@@ -344,6 +347,9 @@ def item_rising(workers, fresh=False):
                 "battery to peak [J]": float(log.E_b[k]),
                 "battery after peak [J]": float(log.E_b[-1] - log.E_b[k]),
                 "mean throttle to peak [-]": float(np.mean(th[up])),
+                "median airspeed to peak [m/s]": float(np.median(V[up])),
+                "level throttle at climb airspeed [-]":
+                    level_trim(float(np.median(V[up])), *forecast_wind(*RISING_PICK))[1],
                 "powered share to peak [-]": float(np.mean(th[up] > 0.02)),
                 "median marginal eff, powered, to peak [-]":
                     float(np.median(eta_m)) if eta_m.size else float("nan"),
@@ -412,11 +418,31 @@ def _text_eta(rows):
     parts.append(f"With eta_ref = 0.45 the flown cruise point (median airspeed and throttle) has a "
                  f"marginal efficiency of {_f(min(flown),3)}-{_f(max(flown),3)} in every case: the "
                  "plane drifts until its throttle sits where eta(V, delta_t) = eta_ref, as the "
-                 "hypothesis says. Where the drift is not removed, the hypothesis does not explain "
-                 "it: in still air the matched value is almost 0.45, so the rerun cannot change "
-                 "much (the small climb there is Yuki's free-window-end effect), and where the "
-                 "sign flips the matched value over-corrects, so eta_ref at the best speed is not "
-                 "the whole story there.")
+                 "hypothesis says.")
+    big = [r for r in ok if abs(r["drift before end (eta 0.45) [m]"]) >= 10.0]
+    rest = [r["drift before end (eta matched) [m]"] for r in ok]
+    flip = [r for r in ok if r["drift before end (eta 0.45) [m]"] * r["drift before end (eta matched) [m]"] < 0]
+    parts.append(
+        f"Matching eta_ref removes the large drifts (10 m or more with 0.45: "
+        + ", ".join(f"{case_title(r['case'])} {_f(r['drift before end (eta 0.45) [m]'],1)} m" for r in big)
+        + "). What is left in the matched runs is a residual drift of "
+        + ", ".join(f"{_f(v,1)}" for v in rest)
+        + " m, mostly a small climb, that eta_ref does not explain; its cause is untested here.")
+    for r in flip:
+        parts.append(
+            f"In the {case_title(r['case'])} lowering eta_ref from 0.45 to "
+            f"{_f(r['eta at best speed [-]'],4)} turned the sink into a climb, which is the direction "
+            "the mechanism predicts (a lower eta_ref makes height worth more); the climb it ends with "
+            "is of the same size as the residuals listed above. Matching at the flown cruise speed instead would not fix it: the "
+            f"level-trim eta there is {_f(r['eta of level trim at flown cruise speed [-]'],4)}, "
+            "lower still, which would make the climb larger.")
+    if any(r["case"] == "still_air" for r in ok):
+        r = [r for r in ok if r["case"] == "still_air"][0]
+        parts.append(
+            f"In still air the matched value {_f(r['eta at best speed [-]'],4)} is almost 0.45, so "
+            "the rerun is not a test there; the level-trim eta at the flown speed is "
+            f"{_f(r['eta of level trim at flown cruise speed [-]'],4)}, which on its own predicts a "
+            "slight sink, yet the plane climbs: that climb is part of the unexplained residual.")
     return " ".join(parts)
 
 
@@ -480,10 +506,13 @@ def _text_rising(rows):
         f"top is {_f(e['cone top at peak [m]'],1)} m; all {_f(e['battery to peak [J]'],0)} J of "
         "battery are spent before the peak, and the plane then glides down to the goal riding the "
         f"cone top ({_f(100*e['share of descent within 1 m of cone top [-]'],0)} % of the descent "
-        "within 1 m of it), giving the height away. Hypothesis: at throttles below the level-flight value (negative here, the air lifts "
-        "more than the plane sinks) the marginal efficiency is above eta_ref = 0.45, so in the cost "
-        "every battery joule turned into height earns more credit than it costs, until the throttle "
-        "is up where eta(V, delta_t) = 0.45. Test 1, a prediction: the median marginal efficiency "
+        "within 1 m of it), giving the height away. Hypothesis: wherever eta(V, delta_t) > eta_ref "
+        "= 0.45, extra throttle turned into height earns more credit (1/eta_ref per stored J) than "
+        "the battery it costs, so the plan raises the throttle until eta = 0.45. That throttle "
+        f"(mean {_f(e['mean throttle to peak [-]'],3)}) is far above the level-flight throttle at "
+        f"the flown speed ({_f(e['level throttle at climb airspeed [-]'],3)} at "
+        f"{_f(e['median airspeed to peak [m/s]'],2)} m/s: the lift alone more than holds altitude), "
+        "so the plane climbs. Test 1, a prediction: the median marginal efficiency "
         f"of the powered climb should be 0.45; it is {_f(e['median marginal eff, powered, to peak [-]'],3)}. Test 2: "
         f"with eta_ref = {ETA_HIGH} (no lower than the largest marginal efficiency, "
         f"{_f(e['max marginal eff over V at throttle 0 [-]'],4)} at throttle 0, so no throttle "
