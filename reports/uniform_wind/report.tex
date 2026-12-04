@@ -315,11 +315,11 @@ to 15 seeds (the pair counts in the tables show how many are clean).
   flight-path-angle limit (12 baseline flights in rising air, 4 energy-MPC flights). None missed the goal. The breaches
   are short: at a 2 s tolerance the energy MPC fails 3 of 395 and the baselines none.
 \item \textbf{Against \ZW} the saving grows with error in the headwind (+6.07\% perfect, +12.95\% for ``both'' at size 1,
-  +16.15\% at size 2 from 9 pairs) and holds in sinking air (+2.15 to +2.99\% in every setting). In the tailwind it
+  +16.15\% at size 2 from 9 pairs) and holds in sinking air (+2.15 to +2.99\% across error kinds and sizes at $\tau = 30$ s; +3.01 and +2.12\% at $\tau = 10$ and 120 s). In the tailwind it
   holds with scale errors (+4.50\% at size 1, from 4 pairs) but shrinks with added errors ($+0.80\%$ and $-0.16\%$ at
   sizes 0.5 and 1, 5 pairs each). The added $\times 2$ mean ($-24.52\%^\dagger$, 9 pairs) is driven by single seeds: seed 12
   alone gives $-197\%$. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-9.58\%^\dagger$, $-5.76\%$; $^\dagger$ marks a mean that one or two seeds
-  dominate, as in the tables).
+  dominate, as in the tables: mean and median of the per-seed savings differ by more than 5 points).
 \item \textbf{Against \WO} the energy MPC stays behind in most settings. That is expected, because \WO{} measures the true
   wind and the energy MPC plans with the wrong one. It is ahead mainly in the headwind at the larger sizes (+2.22\% for
   ``both'' at size 1 from 4 pairs, +4.24\% for added $\times 2$, +6.20\% for both $\times 2$ from 3 pairs), with small
@@ -334,9 +334,8 @@ to 15 seeds (the pair counts in the tables show how many are clean).
 \end{itemize}
 
 \begin{table}[htbp]\caption{Q6, saving against \ZW{} by error kind and size ($\tau = 30$ s), ``mean (clean pairs; baseline
-failures/energy failures)''. ``perfect'' is the same flight in every row. Cells with more than 5 flights were topped up
-with seeds 6--15. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6zw}\tab{q6_zw}\end{table}
-\begin{table}[htbp]\caption{Q6, saving against \WO, same layout. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6wo}\tab{q6_wo}\end{table}
+failures/energy failures)''. ``perfect'' is the same flight in every row. Groups with fewer than 4 clean pairs flew seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6zw}\tab{q6_zw}\end{table}
+\begin{table}[htbp]\caption{Q6, saving against \WO, same layout. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6wo}\tab{q6_wo}\end{table}
 \begin{table}[htbp]\caption{Q6, failed forecast-error flights per controller at a breach tolerance of 0.5 / 1 / 2 s
 (perfect-forecast flights not counted; ``Error flights each'' includes the top-up seeds). Source:
 \texttt{reports/uniform\_wind/failures\_by\_tolerance.csv}.}\label{tab:fail}\tab{q6_fail}\end{table}
@@ -432,33 +431,31 @@ Output of \texttt{analysis.plots.plot\_run} for each core case, perfect forecast
 the airspeed lines, and the end labels of the fair-energy panel overlap where curves meet. The plotting code is
 shared, so it was not changed. Section~\ref{app:tables} has the tables moved out of the main text.
 
-\begin{figure}[p]\centering
-\includegraphics[height=0.43\textheight,keepaspectratio]{figures/run_still_air.png}\\[-2pt]
+\begin{figure}[h]\centering
+\includegraphics[height=0.62\textheight,keepaspectratio]{figures/run_still_air.png}\\[-2pt]
 {\small Still air (\texttt{run\_case still\_air -{}-plot})}\\[8pt]
+\caption{Standard run plot, perfect forecast: still air.}\end{figure}
+\begin{figure}[p]\centering
 \includegraphics[height=0.43\textheight,keepaspectratio]{figures/run_headwind.png}\\[-2pt]
 {\small Headwind 6 m/s (\texttt{run\_case headwind -{}-plot})}\\[8pt]
-\caption{Standard run plots, perfect forecast.}\end{figure}
-\clearpage
-\begin{figure}[p]\centering
 \includegraphics[height=0.43\textheight,keepaspectratio]{figures/run_tailwind.png}\\[-2pt]
 {\small Tailwind 8 m/s (\texttt{run\_case tailwind -{}-plot})}\\[8pt]
+\caption{Standard run plots, perfect forecast: headwind 6 m/s (top) and tailwind 8 m/s (bottom).}\end{figure}
+\begin{figure}[p]\centering
 \includegraphics[height=0.43\textheight,keepaspectratio]{figures/run_rising_uniform.png}\\[-2pt]
 {\small Rising air 0.5 m/s (\texttt{run\_case rising\_uniform -{}-plot})}\\[8pt]
-\caption{Standard run plots, perfect forecast.}\end{figure}
-\clearpage
-\begin{figure}[p]\centering
 \includegraphics[height=0.43\textheight,keepaspectratio]{figures/run_sinking_uniform.png}\\[-2pt]
 {\small Sinking air 0.5 m/s (\texttt{run\_case sinking\_uniform -{}-plot})}\\[8pt]
-\caption{Standard run plots, perfect forecast.}\end{figure}
+\caption{Standard run plots, perfect forecast: rising air 0.5 m/s (top) and sinking air 0.5 m/s (bottom).}\end{figure}
 \clearpage
 \section{Further tables}\label{app:tables}
 \begin{table}[htbp]\caption{Q1, scale errors (size 1, seeds 1--5). Oracle: $\lambda$ fixed at the table value for the wind the
 flight actually met. In the tailwind the energy MPC fails 4 of 5 flights and \WO{} 3 of 5 (short dips below $\Vmin$),
 so the means come from one pair or none. Q1 was not topped up.}\label{tab:q1e}\tab{q1_error}\end{table}
 \begin{table}[htbp]\caption{Q6, correlation time $\tau$, kind ``both'', size 1, ``mean (clean pairs; baseline
-failures/energy failures)''. Still air at $\tau = 30$ s was not flown (its main grid is ``added'' only). Cells with more than
-5 flights were topped up with seeds 6--15. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6tau}\tab{q6_tau}\end{table}
+failures/energy failures)''. Still air at $\tau = 30$ s was not flown (its main grid is ``added'' only). Groups with fewer than 4 clean pairs flew
+seeds 6--15 as well. $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6tau}\tab{q6_tau}\end{table}
 \begin{table}[htbp]\caption{Q6, extra cases. In rising air of 1 m/s the baselines' fair energy is at or below zero, so a
-percentage is not meaningful; the cell gives the energy MPC's fair energy minus the baseline's (mean over the clean pairs). $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6x}\tab{q6_extra}\end{table}
+percentage is not meaningful; the cell gives the energy MPC's fair energy minus the baseline's (mean over the clean pairs). $^\dagger$: mean and median differ by more than 5 points (outlier seeds); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6x}\tab{q6_extra}\end{table}
 
 \end{document}
