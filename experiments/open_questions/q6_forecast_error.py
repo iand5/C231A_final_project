@@ -5,7 +5,7 @@ None), plus tau in {10, 120} s for kind "both", scale 1 (tau = 30 is in the main
 forecast and kind "both", scale 1, seeds 1-5.  All three controllers throughout.  Savings are grouped
 by (case, case_kwargs, kind, scale, tau), so the perfect forecast is never pooled with forecast error,
 and are reported against each baseline.  failures_by_tolerance.csv counts, per (case, controller),
-the flights that miss the goal, error, or breach a limit for longer than 0.5, 1 or 2 s.
+the forecast-error flights (seed given, scale > 0; perfect flights left out) that miss the goal, error, or breach a limit for longer than 0.5, 1 or 2 s.
 
     python -m experiments.open_questions.q6_forecast_error [--quick] [--workers 8] [--fresh]
 
@@ -79,10 +79,12 @@ def topup_flights(groups, seeds=TOPUP_SEEDS, t_end=Flight.t_end):
 
 
 def failures_by_tolerance(rows, tolerances=TOLERANCES):
-    """Per (case, case_kwargs, controller, tolerance): flights that failed.  A flight fails at
-    tolerance T if it has an error, missed the goal, or its longest limit breach exceeds T seconds."""
+    """Forecast-error flights only, per (case, case_kwargs, controller, tolerance): flights that
+    failed.  A flight fails at tolerance T if it has an error, missed the goal, or its longest limit breach exceeds T seconds."""
     groups = {}
     for r in rows:
+        if r["seed"] is None or not r["scale"] > 0:     # perfect forecast: not counted
+            continue
         k = (r["case"], tuple(sorted(dict(r.get("case_kwargs") or {}).items())), r["controller"])
         groups.setdefault(k, []).append(r)
     out = []

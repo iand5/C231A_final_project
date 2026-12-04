@@ -5,8 +5,8 @@ Tests of the energy MPC in steady (uniform) wind, horizontal and vertical, again
 - **Vertical cases** in `flightlab/wind/cases.py`: `rising_uniform` and `sinking_uniform` (option `wz`). Additive only; the defaults of the existing cases are unchanged.
 - **`experiments/open_questions/`**: one script per open question in `docs/model_and_mpc.md` (`q1_lambda.py` ... `q7_stability.py`), `why.py` for the causes of the odd behaviours, and `common.py`.
 - **`analysis/uniform_wind_figures.py`**: figures, `summary.csv` (every metric of all 1477 flights) and the failure counts by breach tolerance.
-- **Two PDFs** in `reports/uniform_wind/`: `report.pdf` (full) and `summary.pdf` (two pages), with LaTeX sources, tables and `tables.py`. A shorter text version is `docs/open_questions_uniform_wind.md`.
-- Tests in `tests/test_open_questions.py` and small additions to the existing test files.
+- **Two PDFs** in `reports/uniform_wind/`: `report.pdf` (full) and `summary.pdf` (short, 6 pages), with LaTeX sources, tables and `tables.py`. A shorter text version is `docs/open_questions_uniform_wind.md`.
+- Tests in `tests/test_open_questions.py` (new).
 
 Cases: still air, headwind 6 m/s, tailwind 8 m/s, rising 0.5 m/s and sinking 0.5 m/s, plus headwind 3 m/s, tailwind 4 m/s, rising 1 m/s and sinking 1 m/s. Three controllers: `Baseline_zero_wind_optimized` (ZW), `Baseline_wind_optimized` (WO) and `energy`.
 
@@ -24,7 +24,7 @@ Perfect forecast, fair-energy saving of the energy MPC (positive means it used l
 | rising 1 m/s | not meaningful (uses 1661 J more) | not meaningful (uses 2519 J more) |
 
 - Most of the gap to WO is η_ref: the plane holds height only where η_ref equals the marginal efficiency of the propulsion at the level-flight throttle (0.433 to 0.495 over these cases, not 0.45). With η_ref matched per case the result against WO is -0.14% (headwind), +1.77% (rising 0.5) and -0.28% (sinking 0.5).
-- Forecast error mostly costs flights, not energy. Over 395 forecast-error flights (breach longer than 0.5 s) the energy MPC fails 117, WO 67 and ZW 6. At a 2 s tolerance the energy MPC fails 3 and the baselines none.
+- Forecast error mostly costs flights, not energy. Over 395 forecast-error flights per controller (breach longer than 0.5 s) the energy MPC fails 117, WO 67 and ZW 6. At a 2 s tolerance the energy MPC fails 3 and the baselines none.
 - The 11 m goal miss is the geometry of the goal cone, not a controller error.
 
 ## For the team
@@ -35,7 +35,7 @@ Perfect forecast, fair-energy saving of the energy MPC (positive means it used l
 
 ## Before merging
 
-- The PR is being retargeted from `controllers` to `main`; the branch is rebased on `main` (f84e7e6).
+- The branch is rebased on `main` (f84e7e6).
 - `results/` is git-ignored. The numbers come from flights that are rebuilt with the commands in report Section 5 (about an hour and a half on 14 workers). The PDFs, figures, tables and `summary.csv` are committed, so reading them needs no rerun.
 - Edits to existing files are additive; new options default to the old behaviour.
 

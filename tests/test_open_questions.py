@@ -167,6 +167,23 @@ def test_clean_savings_duplicate_baseline_raises():
         clean_savings(rows, ("case",), WO)
 
 
+def test_clean_savings_negative_baseline_left_out_of_percent():
+    rows = [_row(WO, 1, 1000), _row("energy", 1, 900),
+            _row(WO, 2, -200), _row("energy", 2, 300),
+            _row(WO, 3, 0), _row("energy", 3, 100)]
+    (s,) = clean_savings(rows, ("case",), WO)
+    assert s["pairs clean"] == 3 and s["pairs negative baseline"] == 2
+    assert s["mean saving [%]"] == pytest.approx(10.0)       # only seed 1; no sign flip
+    assert list(s["savings per seed"]) == [1]
+    assert s["mean extra energy [J]"] == pytest.approx((-100 + 500 + 100) / 3)
+
+
+def test_clean_savings_all_negative_baseline():
+    (s,) = clean_savings([_row(WO, 1, -50), _row("energy", 1, 950)], ("case",), WO)
+    assert s["pairs clean"] == 1 and s["pairs negative baseline"] == 1
+    assert np.isnan(s["mean saving [%]"]) and s["mean extra energy [J]"] == pytest.approx(1000)
+
+
 def test_clean_savings_energy_without_baseline():
     (s,) = clean_savings([_row("energy", 1, 900)], ("case",), WO)
     assert s["pairs clean"] == 0 and s["baseline failures"] == 1 and s["energy failures"] == 0
@@ -382,14 +399,17 @@ def test_q6_quick_exact_set():
 
 def test_q6_failures_by_tolerance():
     from experiments.open_questions import q6_forecast_error as q6
-    def r(ctrl, breach, reached=True, error=""):
+    def r(ctrl, breach, reached=True, error="", seed=1, scale=1.0):
         return {"case": "headwind", "case_kwargs": {}, "controller": ctrl, "error": error,
-                "reached goal": reached, "longest limit breach [s]": breach}
+                "reached goal": reached, "longest limit breach [s]": breach, "seed": seed, "scale": scale}
     rows = [r(ZW, 0.0), r(ZW, 0.7), r(ZW, 1.5), r(ZW, 0.0, reached=False),
-            r(ZW, float("nan"), error="boom"), r("energy", 0.0), r("energy", 2.5)]
-    out = {(x["controller"], x["tolerance [s]"]): x["failures"] for x in q6.failures_by_tolerance(rows)}
+            r(ZW, float("nan"), error="boom"), r("energy", 0.0), r("energy", 2.5),
+            r("energy", 3.0, seed=None), r("energy", 3.0, scale=0.0)]      # perfect: not counted
+    res = q6.failures_by_tolerance(rows)
+    out = {(x["controller"], x["tolerance [s]"]): x["failures"] for x in res}
     assert out[(ZW, 0.5)] == 4 and out[(ZW, 1.0)] == 3 and out[(ZW, 2.0)] == 2
     assert out[("energy", 0.5)] == 1 and out[("energy", 2.0)] == 1
+    assert {x["flights"] for x in res if x["controller"] == "energy"} == {2}
 
 
 def test_q6_savings_never_pool_perfect_and_error():
@@ -629,3 +649,38 @@ def test_q6_thin_groups_and_topup():
     assert len(fl) == 3 * len(q6.TOPUP_SEEDS)
     assert {f.seed for f in fl} == set(q6.TOPUP_SEEDS) and not set(q6.TOPUP_SEEDS) & {1, 2, 3, 4, 5}
     assert {(f.kind, f.scale, f.tau) for f in fl} == {("both", 2.0, 30.0)}
+
+
+# ---- final review: report table cells ----
+def _tables_module():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "reports" / "uniform_wind" / "tables.py"
+    spec = importlib.util.spec_from_file_location("uniform_wind_tables", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _sav(per_seed, n=None, neg=0, extra=0.0, b=0, e=0):
+    v = list(per_seed.values())
+    return {"mean saving [%]": float(np.mean(v)) if v else float("nan"), "savings per seed": per_seed,
+            "pairs clean": len(v) + neg if n is None else n, "pairs negative baseline": neg,
+            "mean extra energy [J]": extra, "baseline failures": b, "energy failures": e}
+
+
+def test_table_cell_formats():
+    t = _tables_module()
+    assert t.cell(None) == "not flown"
+    assert t.cell(_sav({None: 2.0}), perfect=True) == "+2.00"                     # n == 1, no failures
+    assert t.cell(_sav({None: 2.0}, b=1), perfect=True) == "+2.00 (1; 1/0)"
+    assert t.cell(_sav({1: 2.0}, e=1)) == "+2.00 (1; 0/1)"                        # error cell: always counts
+    assert t.cell(_sav({1: 0.0, 2: 1.0, 3: 50.0}), flag="q6_zw x") == r"+17.00$^{\dagger}$ (3; 0/0)"
+    assert t.cell(_sav({1: 0.0, 2: 1.0, 3: 50.0})) == "+17.00 (3; 0/0)"           # dagger only with flag
+    t.DDAGGERED.clear()
+    c = t.cell(_sav({1: -2.0, 2: -4.0}, neg=1, extra=120.0), flag="q6_wo y", where="here")
+    assert c == r"$-$3.00$^{\ddagger}$ (3; 0/0)"
+    assert t.DDAGGERED["q6_wo"] == ["here, 1 of 3 pairs left out, energy MPC +120 J"]
+    assert "here, 1 of 3" in t.neg_note_file("q6_wo") and t.neg_note_file("q6_zw") == ""
+    assert t.cell(_sav({}, neg=1, extra=1661.0), perfect=True) == "not meaningful (energy MPC +1661 J)"
+    assert t.cell(_sav({}, n=0, b=2)) == "-- (0; 2/0)"

@@ -16,9 +16,8 @@ Then build each PDF with MiKTeX `pdflatex`, run twice so the references resolve:
     pdflatex -interaction=nonstopmode summary.tex
     pdflatex -interaction=nonstopmode summary.tex
 
-This was built with MiKTeX 25.12, installed per user at
-`C:/Users/leema/AppData/Local/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe`, with automatic package install on.
+This was built with MiKTeX 25.12 (`pdflatex` on PATH), with automatic package install on.
 It uses these packages: geometry, fontenc, lmodern, graphicx, booktabs, amsmath, caption, float, placeins,
-hyperref, array and tcolorbox. The `.aux`, `.log` and `.out` files are build output and are not committed.
+hyperref, array, adjustbox and tcolorbox. The `.aux`, `.log` and `.out` files are build output and are not committed.
 
 The full pipeline that regenerates the flights is in Section 5 of `report.pdf`.

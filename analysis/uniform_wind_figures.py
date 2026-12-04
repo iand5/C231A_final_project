@@ -82,7 +82,8 @@ def ok_rows(rows):
 # ---------------------------------------------------------------- summary and failure tables
 def summary_rows(tables):
     """tables: {question: rows}.  One row per distinct (case, flight label); `question` lists the tables
-    holding it and `variant` joins the distinct variant labels it carried."""
+    holding it, `variant` joins the distinct variant labels it carried, and `forecast` is "perfect" or
+    "error" (from seed and scale)."""
     out = {}
     for q, rows in tables.items():
         for r in rows:
@@ -97,7 +98,8 @@ def summary_rows(tables):
                 e["variant"].append(r["variant"])
     res = []
     for e in out.values():
-        res.append(e | {"question": ";".join(e["question"]), "variant": " | ".join(e["variant"])})
+        res.append(e | {"question": ";".join(e["question"]), "variant": " | ".join(e["variant"]),
+                        "forecast": "error" if is_error_flight(e) else "perfect"})
     return res
 
 

@@ -61,49 +61,54 @@ def outlier_driven(s):
     return len(v) >= 2 and abs(float(np.mean(v)) - float(np.median(v))) > OUTLIER_GAP
 
 
-def cell(s, perfect=False, jdiff=None, flag=None):
-    """One saving row of a savings CSV -> table cell.  jdiff given: the baseline's fair energy is at or
-    below zero (rising air 1 m/s), so a percentage is not meaningful; the cell says so and shows the
-    energy MPC's fair energy minus the baseline's [J] (mean over the clean pairs) instead.  flag (a table name):
-    mark the value with a dagger when outlier_driven(s); used for the Q6 tables."""
+DDAGGERED = {}             # {table: [note]} for cells that left negative-baseline pairs out of the %
+
+
+def neg_note_file(table):
+    """Caption sentence for the double-dagger cells of one table ("" if none); written to
+    tables/ddag_notes.tex (as \ddagnote{<table>}) so the caption lists exactly the cells marked."""
+    notes = DDAGGERED.get(table)
+    if not notes:
+        return ""
+    return ("$^\\ddagger$\\,Pairs with baseline fair energy $\\le 0$ left out of the \\%; "
+            "the energy MPC's extra fair energy [J] is over all clean pairs: " + "; ".join(notes) + ".")
+
+
+def cell(s, perfect=False, flag=None, where=None):
+    """One saving row of a savings CSV -> table cell, "mean (clean pairs; baseline failures/energy failures)".
+
+    A percentage needs a positive baseline fair energy.  If every clean pair has baseline fair energy <= 0
+    the cell reads "not meaningful (energy MPC +X J)", X = mean energy-MPC minus baseline fair energy over
+    the clean pairs.  If only some do, the cell shows the mean over the others, marked with a double dagger,
+    and the note (where, how many pairs left out, X over all clean pairs) goes to DDAGGERED[table] for the
+    caption.  flag ("<table> ..."): also mark a dagger when outlier_driven(s); used for the Q6 tables.
+    A perfect-forecast cell with one clean pair and no failure shows the bare value."""
     if s is None:
         return "not flown"
     m, n = s["mean saving [%]"], int(s["pairs clean"])
     b, e = int(s["baseline failures"]), int(s["energy failures"])
+    neg = int(s.get("pairs negative baseline") or 0)
+    extra_j = s.get("mean extra energy [J]")
     if not n:
         v = "--"
-    elif jdiff is None:
-        v = f(m, 2, sign=True)
-        if flag and outlier_driven(s):
-            v += "$^\\dagger$"
-            DAGGERED.append((flag, v, n))
+    elif neg == n:
+        v = f"not meaningful (energy MPC {f(extra_j, 0, sign=True)} J)"
     else:
-        v = f"not meaningful (energy MPC {f(jdiff, 0, sign=True)} J)"
+        v = f(m, 2, sign=True)
+        marks = ""
+        if flag and outlier_driven(s):
+            marks += "\\dagger"
+            DAGGERED.append((flag, v, n))
+        if neg:
+            marks += "\\ddagger"
+            table = (flag or "untagged").split()[0]
+            DDAGGERED.setdefault(table, []).append(
+                f"{where or flag}, {neg} of {n} pairs left out, energy MPC {f(extra_j, 0, sign=True)} J")
+        if marks:
+            v += f"$^{{{marks}}}$"
     if perfect and n == 1 and b == 0 and e == 0:
         return v
     return f"{v} ({n}; {b}/{e})"
-
-
-def pct_ok(case, kwargs):
-    """False for rising air 1 m/s, where the baselines' fair energy is negative."""
-    return not (case == "rising_uniform" and dict(kwargs).get("wz") == 1.0)
-
-
-def jdiff_pairs(rows, base):
-    """Mean energy-MPC minus baseline fair energy [J] over the seeds where both flights are clean."""
-    by = {}
-    for r in rows:
-        by.setdefault(r["seed"], {})[r["controller"]] = r
-    d = [fl[ENERGY]["fair energy [J]"] - fl[base]["fair energy [J]"] for fl in by.values()
-         if ENERGY in fl and base in fl and not failed(fl[ENERGY]) and not failed(fl[base])]
-    return float(np.mean(d)) if d else float("nan")
-
-
-def perfect_jdiff(q1p, case, kw, b):
-    """None where a percentage is fine, else energy MPC minus baseline fair energy [J], perfect forecast."""
-    if pct_ok(case, kw):
-        return None
-    return q1p[(case, kw, ENERGY)]["fair energy [J]"] - q1p[(case, kw, b)]["fair energy [J]"]
 
 
 def tabular(path, spec, header, rows, groups=()):
@@ -185,8 +190,7 @@ def extra(q1p, sav1):
         rs = {c: q1p[(case, kw, c)] for c in CONTROLLERS}
         e = rs[ENERGY]
         rows.append([title(case, kw)] + [f(rs[c]["fair energy [J]"]) for c in CONTROLLERS]
-                    + [cell(sav1.get((case, kw, "perfect", "updating", b)), perfect=True,
-                            jdiff=perfect_jdiff(q1p, case, kw, b)) for b in BASELINES]
+                    + [cell(sav1.get((case, kw, "perfect", "updating", b)), perfect=True) for b in BASELINES]
                     + [f(log_numbers(e)["cruise V"], 2), f(e["final altitude error [m]"], 1, sign=True),
                        f(e["lambda mean [J/m]"], 2)])
     tabular("extra", "lrrrrrrrr",
@@ -216,8 +220,7 @@ def q1_tables(q1p, sav1):
         e = q1p[(case, kw, ENERGY)]
         tab = why.table_lambda(*why.forecast_wind(case, kw))
         rows.append([title(case, kw), f(tab, 2), f(e["lambda mean [J/m]"], 2)]
-                    + [cell(sav1.get((case, kw, "perfect", v, b)), perfect=True,
-                            jdiff=perfect_jdiff(q1p, case, kw, b))
+                    + [cell(sav1.get((case, kw, "perfect", v, b)), perfect=True)
                        if (case, kw, "perfect", v, b) in sav1 else "--"
                        for b in BASELINES for v in variants])
     tabular("q1_perfect", "lrrrrrrrr",
@@ -324,8 +327,10 @@ def q6_tables():
             for kind in ("scale", "added", "both"):
                 if case == "still_air" and kind != "added":
                     continue
-                cells = [cell(sav.get((case, (), "scale", 0.0, 30.0, b)), perfect=True, flag=name)]
-                cells += [cell(sav.get((case, (), kind, s, 30.0, b)), flag=f"{name} {case} {kind} x{s:g}")
+                cells = [cell(sav.get((case, (), "scale", 0.0, 30.0, b)), perfect=True, flag=name,
+                              where=f"{title(case)} perfect")]
+                cells += [cell(sav.get((case, (), kind, s, 30.0, b)), flag=f"{name} {case} {kind} x{s:g}",
+                               where=f"{title(case)} {kind} $\\times${s:g}")
                           for s in (0.5, 1.0, 2.0)]
                 rows.append([title(case) if len(rows) == groups[-1] else "", kind] + cells)
         tabular(name, "llrrrr", ["Case", "Error kind", "perfect", "$\\times 0.5$", "$\\times 1$", "$\\times 2$"],
@@ -334,22 +339,20 @@ def q6_tables():
     for case in CORE_CASES:
         for b in BASELINES:
             rows.append([title(case) if b == ZW else "", "ZW" if b == ZW else "WO"]
-                        + [cell(sav.get((case, (), "both", 1.0, tau, b)), flag=f"q6_tau {case} {b} tau {tau:g}")
+                        + [cell(sav.get((case, (), "both", 1.0, tau, b)), flag=f"q6_tau {case} {b} tau {tau:g}",
+                                where=f"{title(case)} vs {'ZW' if b == ZW else 'WO'}, $\\tau$ = {tau:g} s")
                            for tau in (10.0, 30.0, 120.0)])
     tabular("q6_tau", "llrrr", ["Case", "vs", "$\\tau$ = 10 s", "$\\tau$ = 30 s", "$\\tau$ = 120 s"], rows,
             groups=tuple(range(2, len(rows), 2)))
     rows = []
-    q6rows = q("q6")
     for case, kw in EXTRA_CASES:
-        grp = lambda kind, scale: [r for r in q6rows if r["case"] == case and ck(r["case_kwargs"]) == kw
-                                   and r["kind"] == kind and r["scale"] == scale and r["tau"] == 30.0]
-        jd = lambda kind, scale, b: None if pct_ok(case, kw) else jdiff_pairs(grp(kind, scale), b)
+        vs = lambda b: "ZW" if b == ZW else "WO"
         rows.append([title(case, kw)]
-                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True, jdiff=jd("scale", 0.0, b),
-                            flag=f"q6_extra {case} {kw} perfect {b}")
+                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True,
+                            flag=f"q6_extra {case} {kw} perfect {b}", where=f"{title(case, kw)} perfect vs {vs(b)}")
                        for b in BASELINES]
-                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)), jdiff=jd("both", 1.0, b),
-                            flag=f"q6_extra {case} {kw} both x1 {b}")
+                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)),
+                            flag=f"q6_extra {case} {kw} both x1 {b}", where=f"{title(case, kw)} both $\\times$1 vs {vs(b)}")
                        for b in BASELINES])
     tabular("q6_extra", "lrrrr", ["Case", "Perfect, vs ZW", "Perfect, vs WO", "Both $\\times 1$, vs ZW",
                                   "Both $\\times 1$, vs WO"], rows)
@@ -439,6 +442,10 @@ def main():
     q6_tables()
     q7_table()
     why_tables()
+    # Caption notes for the double-dagger cells: \ddagnote{<table>} in the report (empty if none).
+    notes = ["\\expandafter\\def\\csname ddagnote-" + name + "\\endcsname{" + neg_note_file(name) + "}"
+             for name in ("q6_zw", "q6_wo", "q6_tau", "q6_extra")]
+    (OUT / "ddag_notes.tex").write_text("\n".join(notes) + "\n", encoding="utf-8")
     for p in sorted(OUT.glob("*.tex")):
         print(p.relative_to(ROOT_DIR))
     # Numbers quoted in the text that are in no table.
@@ -483,7 +490,13 @@ def main():
     print(f"Q6 cells with a dagger (mean and median of per-seed savings differ by > {OUTLIER_GAP:g} points):",
           len(DAGGERED))
     for t, v, n in DAGGERED:
-        print("  ", t, v.replace("$^\\dagger$", ""), f"({n} pairs)")
+        print("  ", t, v, f"({n} pairs)")
+    print("Cells with negative-baseline pairs left out of the % (double dagger):")
+    for t, notes in DDAGGERED.items():
+        for nt in notes:
+            print("  ", t, "|", nt)
+    if "untagged" in DDAGGERED:
+        print("WARNING: double-dagger cells in a table without a flag; give those cells a flag")
     err = [r for r in q6 if r["seed"] is not None and r["scale"] > 0 and failed(r)]
     lims = ("time below V_min [s]", "time below Z_MIN [s]", "time above Z_MAX [s]", "time |gamma| over max [s]")
     print("Q6 failed error flights, all controllers:", len(err), "| with time below V_min:",

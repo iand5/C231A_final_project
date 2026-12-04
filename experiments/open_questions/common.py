@@ -228,7 +228,11 @@ def clean_savings(rows, group_by, baseline):
 
     Counting rule: every energy row is counted. It adds to "energy failures" if it failed, and to
     "baseline failures" if its same-group, same-seed baseline failed or is missing. Savings use
-    only pairs where both are clean. Two baselines with the same (group, seed) raise ValueError."""
+    only pairs where both are clean ("pairs clean").  A clean pair whose baseline fair energy is <= 0 is
+    left out of the percentage (dividing by it would flip or blow up the sign) and counted in
+    "pairs negative baseline"; "mean extra energy [J]" = mean(energy - baseline fair energy) over all
+    clean pairs, so the energy comparison is always available.  "savings per seed" holds only the pairs
+    that enter the percentage.  Two baselines with the same (group, seed) raise ValueError."""
     key = lambda r: (tuple(r[g] for g in group_by), r["variant"])
     base = {}
     for r in rows:
@@ -244,20 +248,26 @@ def clean_savings(rows, group_by, baseline):
             cells.setdefault(key(r), []).append(r)
     out = []
     for (grp, variant), ens in cells.items():
-        per_seed, nb, ne = {}, 0, 0
+        per_seed, extra, nb, ne, nneg = {}, [], 0, 0, 0
         for e in ens:
             b = base.get((grp, e["seed"]))
             bf, ef = (b is None or failed(b)), failed(e)
             nb += bf
             ne += ef
             if not bf and not ef:
-                per_seed[e["seed"]] = 100 * (b["fair energy [J]"] - e["fair energy [J]"]) \
-                    / b["fair energy [J]"]
+                eb, ee = b["fair energy [J]"], e["fair energy [J]"]
+                extra.append(ee - eb)
+                if eb > 0:
+                    per_seed[e["seed"]] = 100 * (eb - ee) / eb
+                else:
+                    nneg += 1
         vals = list(per_seed.values())
         out.append(dict(zip(group_by, grp)) | {
-            "variant": variant, "vs": baseline, "pairs clean": len(vals),
+            "variant": variant, "vs": baseline, "pairs clean": len(extra),
             "mean saving [%]": float(np.mean(vals)) if vals else float("nan"),
-            "savings per seed": per_seed, "baseline failures": nb, "energy failures": ne})
+            "savings per seed": per_seed, "baseline failures": nb, "energy failures": ne,
+            "pairs negative baseline": nneg,
+            "mean extra energy [J]": float(np.mean(extra)) if extra else float("nan")})
     return out
 
 

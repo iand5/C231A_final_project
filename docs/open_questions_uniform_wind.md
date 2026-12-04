@@ -1,7 +1,7 @@
 # Open questions in uniform wind: findings
 
 Eric Lee, 12/4. Branch `eric/uniform-wind-tests`. This note is the short version. The full text, with all
-tables and figures, is **`reports/uniform_wind/report.pdf`**; a two-page version is
+tables and figures, is **`reports/uniform_wind/report.pdf`**; a short (6-page) summary is
 `reports/uniform_wind/summary.pdf`. Section numbers below point into the report. Every number here is
 taken from the report, its tables (`reports/uniform_wind/tables/*.tex`) or `reports/uniform_wind/summary.csv`.
 
@@ -25,7 +25,8 @@ reference.
   counts. Perfect-forecast and forecast-error flights are never pooled.
 - **Forecast error.** Default σ_ε = 0.2, σ_e = 0.5/0.3 m/s, τ = 30 s, seeds 1-5. Q6 flies seeds 6-15 as well
   for every group with fewer than 4 clean pairs against either baseline (13 groups, 390 flights). A dagger
-  (†) marks a mean that one or two seeds dominate.
+  (†) marks a mean that one or two seeds dominate. A double dagger (‡) marks a cell that leaves out of the %
+  the clean pairs whose baseline fair energy is ≤ 0 (the % would flip sign); the joules are over all pairs.
 - Rising 1 m/s: both baselines have negative fair energy, so a percentage is **not meaningful**. The report
   gives the energy MPC's fair energy minus the baseline's instead.
 
@@ -52,7 +53,7 @@ Perfect forecast, fair-energy saving of the energy MPC (all 15 core flights clea
 | 2 | Sensitivity to η_ref | Large. 0.45 is best of 0.35/0.45/0.6 in every case, but it is not the best value for any wind case. |
 | 3 | Is 10 s enough? | Depends on the wind. N = 20 is best in still air and headwind; in rising air N = 40 is much better. |
 | 4 | Reaches the goal? | Yes with a perfect forecast (30 of 30). With errors the energy MPC fails 5 of 30 flights (limits only). |
-| 5 | Cost matches metric? | Not in steady wind: battery minus fair is +836 J (headwind) to −845 J (sinking). |
+| 5 | Cost matches metric? | Not in steady wind: battery minus fair is −845 J (sinking) to +1416 J (rising). |
 | 6 | How much forecast error? | The energy MPC fails 117 of 395 error flights (WO 67, ZW 6). Savings against ZW hold in headwind and sinking air. Against WO it mostly stays behind. |
 | 7 | Stable? | Yes. No oscillation, with or without lag. |
 
@@ -71,8 +72,8 @@ where the table is above the λ floor. The flown fair energy per meter is within
 the plan is optimistic, not the table. Every plan ends nose-down and faster; that is a correlation, not a
 tested cause.
 
-**Near V_min (2.3).** In the tailwind (56.3 s) and rising air (113.3 s) the plane is near V_min long before
-the window reaches the goal, because the best speed is at or below the planning limit V_min + 0.3. The
+**Near V_min (2.3).** In the tailwind (56.3 s) and rising air (113.3 s) the plane is near V_min before
+the window reaches the goal, because the best speed is at or near the planning limit V_min + 0.3. The
 tailwind is a knife edge (best speed 0.3 m/s above the limit).
 
 **Paid climb in rising air of 1 m/s (2.4).** The energy MPC spends 3364 J of battery to climb to the top of
@@ -87,7 +88,7 @@ that is about 16.3 m short and 11.6 m off in altitude. The headwind flight stops
 Yes. λ follows the plan's own energy per meter within a few solves; the minimum-progress constraint was
 active in at most 0.5% of the solves of any of the 99 Q1 energy flights. Holding λ at the table value changes
 the saving by at most 0.08 points (perfect forecast), and with scale errors the updating, table and oracle
-values agree within 0.1 points. Holding it at the still-air 5.11 J/m loses −8.86% (headwind) and −35.39%
+values agree within 0.1 points. Holding it at the still-air 5.11 J/m gives savings of −8.86% (headwind) and −35.39%
 (rising) against WO. Near the goal λ rises above the table (9.40 J/m at the end in the headwind).
 
 | Case | Table λ | vs ZW, WO (updating) | vs WO, λ fixed at 5.11 |
@@ -98,7 +99,7 @@ values agree within 0.1 points. Holding it at the still-air 5.11 J/m loses −8.
 | sinking 0.5 | 7.88 | +2.99, −0.62 | −4.38 |
 
 With scale errors in the tailwind, WO fails 3 of 5 flights and the energy MPC 4 of 5, so there is at
-most one clean pair (report Appendix A).
+most one clean pair (report Appendix B).
 
 ## Q2. How sensitive is it to η_ref? (report 3.2)
 
@@ -133,8 +134,9 @@ arrives about 11 m off the goal altitude; see the geometry above.
 Not in steady wind. Battery minus fair energy of the energy MPC is +836 J in the headwind and +1416 J in
 rising air (it arrives high), and −701 J in the tailwind and −845 J in sinking air (it arrives low). After
 the window passes the goal, the headwind and rising-air flights glide with the motor off (0 J); in the
-tailwind and sinking air E spends about what WO spends (491 vs 498 J, 957 vs 953 J). Time near V_min is
-large only in the tailwind (65.3 s) and rising air (113.3 s).
+tailwind and sinking air E spends about what WO spends (491 vs 498 J, 957 vs 953 J). Time near V_min over the whole flight is
+large only in the tailwind (65.3 s; 56.3 s of it before the window reaches the goal, see 2.3) and rising
+air (113.3 s).
 
 ## Q6. How much forecast error can it handle? (report 3.6)
 
@@ -142,17 +144,22 @@ Errors of kind "scale", "added" and "both", sizes 0.5, 1, 2, τ = 10, 30, 120 s.
 
 - **Failures** (breach longer than 0.5 s; error flights of all nine cases, 395 each): ZW 6, WO 67, E 117.
   In the tailwind E fails 75 of 115 (WO 50, ZW 0), and all 15 seeds at scale ×2, both ×2 and τ = 10 s.
-  At a 1 s tolerance: ZW 4, WO 14, E 42. At 2 s: 0, 0, 3. None missed the goal (snippet B).
+  At a 1 s tolerance: ZW 4, WO 14, E 42. At 2 s: 0, 0, 3. None missed the goal (report 3.6; `tables.py` prints the count).
 - **Against ZW** the saving grows with error in the headwind (+6.07% perfect, +12.95% for "both" ×1,
   +16.15% ×2) and holds in sinking air (+2.15 to +2.99%). In the tailwind it holds with scale errors (+4.50%
-  from 4 pairs) and shrinks with added errors (+0.80%, −0.16%; added ×2 is −24.52%†, from one seed).
+  from only 4 pairs, because E failed 11 of 15) and shrinks with added errors (+0.80%, −0.16%; added ×2 is
+  −24.52%†, 9 pairs, driven by seed 12 at −197%).
 - **Against WO** the energy MPC mostly stays behind, as expected: WO measures the true wind. It is ahead in
   the headwind at larger sizes (+2.22% "both" ×1, +4.24% added ×2, +6.20% both ×2 from 3 pairs).
-- **Rising air.** Savings of ±10² to 10³% come from baseline fair energy near zero. Read no trend.
+- **Negative baseline energy (‡).** A baseline can end with fair energy ≤ 0; a % saving is then meaningless,
+  so those pairs are left out of the % and the cell is marked ‡ (the caption gives how many, and E's extra
+  fair energy in joules over all clean pairs). With them left out, every rising-air size-2 cell is a loss:
+  −7.48%‡ and −63.37%†‡ against ZW, −8.81%†‡ and −12.80%†‡ against WO ("added", "both"); E uses 588 to
+  782 J more there. The tailwind added ×2 cell against WO is −13.14%†‡ (seed 12 left out).
 - Rising 1 m/s with "both" errors: E uses on average 1037 J more than ZW and 1670 J more than WO (11
-  pairs).
+  pairs; 4 and 5 of them have negative baseline energy, so read the joules, not the %).
 
-Per-cell tables (saving against ZW and against WO, with pair and failure counts): report Section 3.6 and Appendix A.
+Per-cell tables (saving against ZW and against WO, with pair and failure counts): report Section 3.6 and Appendix B.
 
 ## Q7. Does it stay stable? (report 3.7)
 
@@ -169,7 +176,7 @@ t = 130.6 s). Yuki's off-trim start test was not repeated.
    or the plan buys height it cannot use.
 2. **Option B: λ from measured energy.** Set λ from the fair energy per meter actually flown. It needs the
    team's agreement and was not tested. Q1 suggests a small gain in steady wind (table λ changes the saving by
-   at most 0.08 points). *Eric: this is the reminder you asked for; the vertical-wind follow-up is done.*
+   at most 0.08 points).
 3. **Tailwind margin.** The best speed in an 8 m/s tailwind is 0.3 m/s above the planning limit, and under
    forecast error E and WO dip below V_min (75 and 50 of 115 flights). This fits a too-small margin but was
    not tested. The 0.5 s breach tolerance matters too, see snippet B.
@@ -242,7 +249,8 @@ breach tolerance 1.0 s: {'ZW': '4 of 395', 'WO': '14 of 395', 'E': '42 of 395'}
 breach tolerance 2.0 s: {'ZW': '0 of 395', 'WO': '0 of 395', 'E': '3 of 395'}
 ```
 
-**C. λ in cruise against the table** (`results/open_questions/why/lambda.csv`).
+**C. λ in cruise against the table** (`results/open_questions/why/lambda.csv`; `results/` is git-ignored,
+so run `python -m experiments.open_questions.why` first, or read `reports/uniform_wind/tables/why_lambda.tex`).
 
 ```python
 import csv
@@ -265,7 +273,8 @@ rising 1 m/s     table  1.00  plan -1.55 (-254.9%)  flown  0.36
 sinking 1 m/s    table 10.35  plan 10.22 (-1.2%)  flown 10.42
 ```
 
-**D. The η_ref test** (`results/open_questions/why/eta.csv`).
+**D. The η_ref test** (`results/open_questions/why/eta.csv`; git-ignored like C: run
+`python -m experiments.open_questions.why` first, or read `reports/uniform_wind/tables/why_eta.tex`).
 
 ```python
 import csv
