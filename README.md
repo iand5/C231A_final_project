@@ -28,6 +28,7 @@ wind whose forecast is wrong.
                            animate.py (gif / mp4 of a flight)
     tests/                 pytest checks of model, wind, simulator and controllers
     tools/                 x8_trim.py (cruise numbers), x8_modes.py (RK4 step check)
+    reports/uniform_wind/  report.pdf and summary.pdf (steady-wind study: LaTeX sources, tables, figures, summary.csv)
     results/               saved runs and plots (not in git)
     docs/  report/
 
