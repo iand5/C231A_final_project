@@ -50,10 +50,22 @@ def f(v, n=0, sign=False):
     return s.replace("-", "$-$")
 
 
-def cell(s, perfect=False, jdiff=None):
+OUTLIER_GAP = 5.0          # [percentage points] mean vs median of the per-seed savings
+DAGGERED = []              # (table, cell text) of every cell that got a dagger, for the end-of-run print
+
+
+def outlier_driven(s):
+    """True when one or two seeds dominate the mean: mean and median of the per-seed savings differ by more
+    than OUTLIER_GAP points (needs at least 2 clean pairs)."""
+    v = list((s.get("savings per seed") or {}).values())
+    return len(v) >= 2 and abs(float(np.mean(v)) - float(np.median(v))) > OUTLIER_GAP
+
+
+def cell(s, perfect=False, jdiff=None, flag=None):
     """One saving row of a savings CSV -> table cell.  jdiff given: the baseline's fair energy is at or
     below zero (rising air 1 m/s), so a percentage is not meaningful; the cell says so and shows the
-    energy MPC's fair energy minus the baseline's [J] (mean over the clean pairs) instead."""
+    energy MPC's fair energy minus the baseline's [J] (mean over the clean pairs) instead.  flag (a table name):
+    mark the value with a dagger when outlier_driven(s); used for the Q6 tables."""
     if s is None:
         return "not flown"
     m, n = s["mean saving [%]"], int(s["pairs clean"])
@@ -62,6 +74,9 @@ def cell(s, perfect=False, jdiff=None):
         v = "--"
     elif jdiff is None:
         v = f(m, 2, sign=True)
+        if flag and outlier_driven(s):
+            v += "$^\\dagger$"
+            DAGGERED.append((flag, v, n))
     else:
         v = f"not meaningful (energy MPC {f(jdiff, 0, sign=True)} J)"
     if perfect and n == 1 and b == 0 and e == 0:
@@ -309,8 +324,9 @@ def q6_tables():
             for kind in ("scale", "added", "both"):
                 if case == "still_air" and kind != "added":
                     continue
-                cells = [cell(sav.get((case, (), "scale", 0.0, 30.0, b)), perfect=True)]
-                cells += [cell(sav.get((case, (), kind, s, 30.0, b))) for s in (0.5, 1.0, 2.0)]
+                cells = [cell(sav.get((case, (), "scale", 0.0, 30.0, b)), perfect=True, flag=name)]
+                cells += [cell(sav.get((case, (), kind, s, 30.0, b)), flag=f"{name} {case} {kind} x{s:g}")
+                          for s in (0.5, 1.0, 2.0)]
                 rows.append([title(case) if len(rows) == groups[-1] else "", kind] + cells)
         tabular(name, "llrrrr", ["Case", "Error kind", "perfect", "$\\times 0.5$", "$\\times 1$", "$\\times 2$"],
                 rows, groups=groups[1:])
@@ -318,7 +334,8 @@ def q6_tables():
     for case in CORE_CASES:
         for b in BASELINES:
             rows.append([title(case) if b == ZW else "", "ZW" if b == ZW else "WO"]
-                        + [cell(sav.get((case, (), "both", 1.0, tau, b))) for tau in (10.0, 30.0, 120.0)])
+                        + [cell(sav.get((case, (), "both", 1.0, tau, b)), flag=f"q6_tau {case} {b} tau {tau:g}")
+                           for tau in (10.0, 30.0, 120.0)])
     tabular("q6_tau", "llrrr", ["Case", "vs", "$\\tau$ = 10 s", "$\\tau$ = 30 s", "$\\tau$ = 120 s"], rows,
             groups=tuple(range(2, len(rows), 2)))
     rows = []
@@ -328,9 +345,11 @@ def q6_tables():
                                    and r["kind"] == kind and r["scale"] == scale and r["tau"] == 30.0]
         jd = lambda kind, scale, b: None if pct_ok(case, kw) else jdiff_pairs(grp(kind, scale), b)
         rows.append([title(case, kw)]
-                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True, jdiff=jd("scale", 0.0, b))
+                    + [cell(sav.get((case, kw, "scale", 0.0, 30.0, b)), perfect=True, jdiff=jd("scale", 0.0, b),
+                            flag=f"q6_extra {case} {kw} perfect {b}")
                        for b in BASELINES]
-                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)), jdiff=jd("both", 1.0, b))
+                    + [cell(sav.get((case, kw, "both", 1.0, 30.0, b)), jdiff=jd("both", 1.0, b),
+                            flag=f"q6_extra {case} {kw} both x1 {b}")
                        for b in BASELINES])
     tabular("q6_extra", "lrrrr", ["Case", "Perfect, vs ZW", "Perfect, vs WO", "Both $\\times 1$, vs ZW",
                                   "Both $\\times 1$, vs WO"], rows)
@@ -461,6 +480,10 @@ def main():
         print(f"tailwind {kind} x{scale:g} tau {tau:g}: energy MPC flights {len(g)}, failed {sum(failed(r) for r in g)},"
               f" missed goal {sum(not r['reached goal'] for r in g)}, below V_min > 0.5 s "
               f"{sum(r['time below V_min [s]'] > 0.5 for r in g)}")
+    print(f"Q6 cells with a dagger (mean and median of per-seed savings differ by > {OUTLIER_GAP:g} points):",
+          len(DAGGERED))
+    for t, v, n in DAGGERED:
+        print("  ", t, v.replace("$^\\dagger$", ""), f"({n} pairs)")
     err = [r for r in q6 if r["seed"] is not None and r["scale"] > 0 and failed(r)]
     lims = ("time below V_min [s]", "time below Z_MIN [s]", "time above Z_MAX [s]", "time |gamma| over max [s]")
     print("Q6 failed error flights, all controllers:", len(err), "| with time below V_min:",

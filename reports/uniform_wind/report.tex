@@ -317,15 +317,16 @@ to 15 seeds (the pair counts in the tables show how many are clean).
 \item \textbf{Against \ZW} the saving grows with error in the headwind (+6.07\% perfect, +12.95\% for ``both'' at size 1,
   +16.15\% at size 2 from 9 pairs) and holds in sinking air (+2.15 to +2.99\% in every setting). In the tailwind it
   holds with scale errors (+4.50\% at size 1, from 4 pairs) but shrinks with added errors ($+0.80\%$ and $-0.16\%$ at
-  sizes 0.5 and 1, 5 pairs each). The added $\times 2$ mean ($-24.52\%$, 9 pairs) is driven by single seeds: seed 12
-  alone gives $-197\%$. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-9.58\%$, $-5.76\%$).
+  sizes 0.5 and 1, 5 pairs each). The added $\times 2$ mean ($-24.52\%^\dagger$, 9 pairs) is driven by single seeds: seed 12
+  alone gives $-197\%$. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-9.58\%^\dagger$, $-5.76\%$; $^\dagger$ marks a mean that one or two seeds
+  dominate, as in the tables).
 \item \textbf{Against \WO} the energy MPC stays behind in most settings. That is expected, because \WO{} measures the true
   wind and the energy MPC plans with the wrong one. It is ahead mainly in the headwind at the larger sizes (+2.22\% for
   ``both'' at size 1 from 4 pairs, +4.24\% for added $\times 2$, +6.20\% for both $\times 2$ from 3 pairs), with small
   added errors in still air (+0.40\%, +1.39\%), and with ``both'' $\times 2$ in sinking air (+0.88\%, 11 pairs). The
-  tailwind added $\times 2$ mean (+64.95\%) is again seed 12 (+690\%).
+  tailwind added $\times 2$ mean (+64.95\%$^\dagger$) is again seed 12 (+690\%).
 \item \textbf{Rising air.} The baselines' fair energy there is a few hundred joules, sometimes near zero, so single
-  seeds give savings of $\pm 10^2$ to $10^3$\%. The size-2 means (+148.05\% and +6.14\% against ZW, +36.50\% and +316.45\%
+  seeds give savings of $\pm 10^2$ to $10^3$\%. The size-2 means (+148.05\%$^\dagger$ and +6.14\%$^\dagger$ against ZW, +36.50\%$^\dagger$ and +316.45\%$^\dagger$
   against WO) come from 7 or 8 pairs with such seeds and are not a trend.
 \item The correlation time (Table~\ref{tab:q6tau}) and the extra cases (Table~\ref{tab:q6x}) are in the appendix. In
   rising air of 1 m/s with ``both'' errors the energy MPC uses on average 1037 J more than ZW and 1670 J more than WO
@@ -334,8 +335,8 @@ to 15 seeds (the pair counts in the tables show how many are clean).
 
 \begin{table}[htbp]\caption{Q6, saving against \ZW{} by error kind and size ($\tau = 30$ s), ``mean (clean pairs; baseline
 failures/energy failures)''. ``perfect'' is the same flight in every row. Cells with more than 5 flights were topped up
-with seeds 6--15.}\label{tab:q6zw}\tab{q6_zw}\end{table}
-\begin{table}[htbp]\caption{Q6, saving against \WO, same layout.}\label{tab:q6wo}\tab{q6_wo}\end{table}
+with seeds 6--15. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6zw}\tab{q6_zw}\end{table}
+\begin{table}[htbp]\caption{Q6, saving against \WO, same layout. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6wo}\tab{q6_wo}\end{table}
 \begin{table}[htbp]\caption{Q6, failed forecast-error flights per controller at a breach tolerance of 0.5 / 1 / 2 s
 (perfect-forecast flights not counted; ``Error flights each'' includes the top-up seeds). Source:
 \texttt{reports/uniform\_wind/failures\_by\_tolerance.csv}.}\label{tab:fail}\tab{q6_fail}\end{table}
@@ -345,7 +346,7 @@ with seeds 6--15.}\label{tab:q6zw}\tab{q6_zw}\end{table}
 clean pair. The means hide how many pairs they come from: read the pair counts in Tables~\ref{tab:q6zw}--\ref{tab:q6wo}.
 For example, the tailwind ``scale'' point at size 1 rests on 4 pairs against ZW and 2 against WO, and ``both'' at size 1
 on 2. The rising-air ``added'' and ``both'' panels use a symlog axis. Their outliers near $\pm 10^3\%$ come from baseline
-fair energy near zero, so read no trend from them.}\end{figure}
+fair energy near zero, so read no trend from them.}\label{fig:fe}\end{figure}
 
 \begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/forecast_error_failures.png}
 \caption{Failed forecast-error flights per case and controller for three breach tolerances (core cases, top-up seeds
@@ -456,8 +457,8 @@ flight actually met. In the tailwind the energy MPC fails 4 of 5 flights and \WO
 so the means come from one pair or none. Q1 was not topped up.}\label{tab:q1e}\tab{q1_error}\end{table}
 \begin{table}[htbp]\caption{Q6, correlation time $\tau$, kind ``both'', size 1, ``mean (clean pairs; baseline
 failures/energy failures)''. Still air at $\tau = 30$ s was not flown (its main grid is ``added'' only). Cells with more than
-5 flights were topped up with seeds 6--15.}\label{tab:q6tau}\tab{q6_tau}\end{table}
+5 flights were topped up with seeds 6--15. $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6tau}\tab{q6_tau}\end{table}
 \begin{table}[htbp]\caption{Q6, extra cases. In rising air of 1 m/s the baselines' fair energy is at or below zero, so a
-percentage is not meaningful; the cell gives the energy MPC's fair energy minus the baseline's (mean over the clean pairs).}\label{tab:q6x}\tab{q6_extra}\end{table}
+percentage is not meaningful; the cell gives the energy MPC's fair energy minus the baseline's (mean over the clean pairs). $^\dagger$: mean dominated by one or two seeds (mean and median differ by more than 5 points); see the dots in Fig.~\ref{fig:fe}.}\label{tab:q6x}\tab{q6_extra}\end{table}
 
 \end{document}
