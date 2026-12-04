@@ -1,6 +1,6 @@
 """Q5: does the energy MPC's cost match the scoring metric?  Flies nothing: reads the tables written by
-the Q1, Q2 and Q6 scripts and their cached flight logs.  Per flight it reports
-
+the Q1, Q2 and Q6 scripts (all three controllers, extra cases included) and their cached flight logs.  Per flight it reports
+the Q1, Q2 and Q6 scripts (all three controllers, extras included) and their cached flight logs.  Per flight it reports
     battery energy, fair energy, and their difference (stored-energy credit) [J]
     final altitude error [m]
     "time near V_min [s]"             seconds with V < V_MIN + 0.5 m/s (row 0 skipped)
@@ -20,8 +20,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from analysis.plots import _style, color, INK, MUTED
-from energy_mpc.model import params as P
-from experiments.open_questions.common import ROOT, Flight, load_log, parser, write_table
+from experiments.open_questions.common import (CONTROLLERS, ROOT, Flight, case_title, load_log, parser,
+                                               write_table)
+from flightlab.model import params as P
 
 OUT = ROOT / "q5"
 SOURCES = {"q1": "q1_lambda", "q2": "q2_eta_ref", "q6": "q6_forecast_error"}
@@ -85,7 +86,8 @@ def analyse(source, rows):
             continue
         log = load_log(f)
         bat, fair = float(r["battery energy [J]"]), float(r["fair energy [J]"])
-        out.append({"source": source, "case": f.case, "controller": f.controller,
+        out.append({"source": source, "case": f.case, "case_kwargs": dict(f.case_kwargs),
+                    "controller": f.controller,
                     "seed": "" if f.seed is None else f.seed, "scale": f.scale, "kind": f.kind,
                     "tau": f.tau, "variant": f.variant, "label": f.label(),
                     "battery energy [J]": bat, "fair energy [J]": fair,
@@ -99,7 +101,7 @@ def analyse(source, rows):
 def plot_scatter(rows, path):
     fig, ax = plt.subplots(figsize=(5.4, 5))
     _style(ax)
-    for ctrl in ("baseline", "energy"):
+    for ctrl in CONTROLLERS:
         pts = [r for r in rows if r["controller"] == ctrl]
         if pts:
             ax.scatter([r["battery energy [J]"] for r in pts], [r["fair energy [J]"] for r in pts],
@@ -136,7 +138,8 @@ def main(argv=None):
         return 1
     write_table(rows, OUT / "table.csv")
     for r in rows:
-        print(f"{r['source']} {r['case']:9s} {r['controller']:8s} seed {r['seed']!s:>2s} "
+        print(f"{r['source']} {case_title(r['case'], tuple(r['case_kwargs'].items())):14s} "
+              f"{r['controller']:28s} seed {r['seed']!s:>2s} "
               f"scale {r['scale']:g} {r['kind']:5s} bat {r['battery energy [J]']:8.0f} "
               f"fair {r['fair energy [J]']:8.0f} diff {r['battery - fair [J]']:7.0f} "
               f"alt err {r['final altitude error [m]']:6.2f} near Vmin {r['time near V_min [s]']:5.1f} s "

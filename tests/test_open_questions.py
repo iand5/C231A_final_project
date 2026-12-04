@@ -173,20 +173,34 @@ def test_clean_savings_energy_without_baseline():
 
 
 # ---- Task 5: Q1 flight lists ----
+from experiments.open_questions.common import BASELINES, CONTROLLERS, CORE_CASES, ENERGY, EXTRA_CASES
+
+
 def test_q1_flights():
     from experiments.open_questions import q1_lambda as q1
     fl = q1.flights()
-    assert len(fl) == 2 * 6 * 4 + 1 * 4                 # still air: perfect only
+    core = [f for f in fl if not f.case_kwargs and f.case in CORE_CASES]
+    assert len(core) == 1 * 5 + 4 * 6 * 5                # still air: perfect only
+    assert len(fl) == len(core) + 4 * 3                  # extras: perfect, all three controllers
     assert not any(f.case == "still_air" and f.seed is not None for f in fl)
-    assert {f.variant for f in fl if f.controller == "energy"} == {"updating", "fixed 5.11", "fixed forecast"}
+    assert {f.variant for f in fl if f.controller == ENERGY} == {"updating", "fixed 5.11", "fixed forecast"}
+    assert {f.controller for f in fl} == set(CONTROLLERS)
     assert all(f.kind == "scale" for f in fl if f.seed is not None)
-    assert len(q1.flights(quick=True)) == 4 * 2      # headwind: perfect + seed 1
+    extra = [f for f in fl if f not in core]
+    assert all(f.perfect and f.variant in ("", "updating") for f in extra)
+    assert {(f.case, f.case_kwargs) for f in extra} == set(EXTRA_CASES)
+    assert len(q1.flights(quick=True)) == 5 * 2          # headwind: perfect + seed 1
 
 
-def test_q1_fixed_forecast_lambda():
+def test_q1_fixed_lambdas():
     from experiments.open_questions import q1_lambda as q1
-    f = next(f for f in q1.flights() if f.case == "headwind" and f.variant == "fixed forecast")
+    fl = q1.flights()
+    f = next(f for f in fl if f.case == "headwind" and f.variant == "fixed forecast")
     assert dict(f.controller_kwargs)["lam0"] == pytest.approx(9.2, abs=0.1)
+    f = next(f for f in fl if f.variant == "fixed 5.11")
+    assert dict(f.controller_kwargs) == {"lam0": 5.11, "update_lambda": False}
+    f = next(f for f in fl if f.case == "rising_uniform" and f.variant == "fixed forecast")
+    assert dict(f.controller_kwargs)["lam0"] == pytest.approx(1.0, abs=1.0)   # clipped table value
 
 
 def test_q1_forecast_label_and_separate_groups():
@@ -201,62 +215,67 @@ def test_q1_forecast_label_and_separate_groups():
              "error": "", "reached goal": True, "within limits": True, "fair energy [J]": e}
         r["forecast"] = q1.forecast_label(r)
         return r
-    rows = [row("baseline", None, 100.0), row("energy", None, 90.0, "updating"),
-            row("baseline", 1, 100.0), row("energy", 1, 80.0, "updating")]
-    sav = {s["forecast"]: s["mean saving [%]"] for s in clean_savings(rows, ("case", "forecast"))}
+    rows = [row(WO, None, 100.0), row("energy", None, 90.0, "updating"),
+            row(WO, 1, 100.0), row("energy", 1, 80.0, "updating")]
+    sav = {s["forecast"]: s["mean saving [%]"] for s in clean_savings(rows, ("case", "forecast"), WO)}
     assert sav == {"perfect": pytest.approx(10.0), "scale error": pytest.approx(20.0)}
 
 
 def test_q1_oracle_flights(monkeypatch):
     from types import SimpleNamespace
     from experiments.open_questions import q1_lambda as q1
-    from energy_mpc.model.speed_to_fly import best_energy_per_meter
+    from experiments.open_questions.common import table_lambda
     monkeypatch.setattr(q1, "load_log", lambda f: SimpleNamespace(
         w=np.array([[-6.0, 0.0], [-4.0, 0.0]])))
-    base = lambda case, seed: {"case": case, "controller": "baseline", "seed": seed, "scale": 1.0,
-                               "kind": "scale", "tau": 30.0, "lag": True, "t_end": 600.0, "error": ""}
-    rows = [base("headwind", None), base("headwind", 2), base("still_air", None), base("tailwind", 3)]
+    en = lambda case, seed, **kw: {"case": case, "controller": ENERGY, "variant": "updating",
+                                   "seed": seed, "scale": 1.0, "kind": "scale", "tau": 30.0,
+                                   "lag": True, "t_end": 600.0, "error": "", **kw}
+    rows = [en("headwind", None), en("headwind", 2), en("still_air", None), en("tailwind", 3),
+            en("headwind", 4, variant="fixed 5.11"), en("headwind", 5, error="boom"),
+            {**en("headwind", 1), "controller": WO}]
     out = q1.oracle_flights(rows)
     assert [(f.case, f.seed) for f in out] == [("headwind", 2), ("tailwind", 3)]
-    assert all(f.variant == "oracle" and f.controller == "energy" for f in out)
+    assert all(f.variant == "oracle" and f.controller == ENERGY for f in out)
     kw = dict(out[0].controller_kwargs)
     assert kw["update_lambda"] is False
-    assert kw["lam0"] == pytest.approx(float(best_energy_per_meter(-5.0)), abs=1e-3)
+    assert kw["lam0"] == pytest.approx(table_lambda(-5.0, 0.0), abs=1e-3)
 
 
 # ---- Task 6: Q2 / Q3 flight lists ----
 def test_q2_flights():
     from experiments.open_questions import q2_eta_ref as q2
     fl = q2.flights()
-    assert len(fl) == 3 * 4
-    assert all(f.perfect for f in fl)
-    etas = {dict(f.controller_kwargs)["eta_ref"] for f in fl if f.controller == "energy"}
+    assert len(fl) == 25 and all(f.perfect for f in fl)
+    assert {f.case for f in fl} == set(CORE_CASES) and not any(f.case_kwargs for f in fl)
+    assert {f.controller for f in fl if not f.variant} == set(BASELINES)
+    etas = {dict(f.controller_kwargs)["eta_ref"] for f in fl if f.controller == ENERGY}
     assert etas == {0.35, 0.45, 0.6}
-    assert len(q2.flights(quick=True)) == 4
+    assert len(q2.flights(quick=True)) == 5
 
 
 def test_q3_flights():
     from experiments.open_questions import q3_window as q3
     fl = q3.flights()
-    assert len(fl) == 3 * 2 * 3
-    assert all(f.perfect for f in fl)
+    assert len(fl) == 45 and all(f.perfect for f in fl)
+    assert {f.controller for f in fl} == set(CONTROLLERS)
     for case in {f.case for f in fl}:
-        en = {dict(f.controller_kwargs)["N"] for f in fl if f.case == case and f.controller == "energy"}
-        for b in (f for f in fl if f.case == case and f.controller == "baseline"):
-            assert dict(b.controller_kwargs)["N"] in en
-    assert len(q3.flights(quick=True)) % 2 == 0
+        for c in CONTROLLERS:
+            assert {dict(f.controller_kwargs)["N"] for f in fl
+                    if f.case == case and f.controller == c} == {10, 20, 40}
+    assert len(q3.flights(quick=True)) == 6
 
 
 # ---- Task 7: Q4 / Q7 ----
 def test_q4_flights():
     from experiments.open_questions import q4_goal as q4
     fl = q4.flights()
-    assert len(fl) == 3 * 2 * 4 * 2
+    assert len(fl) == 120
+    assert {f.case for f in fl} == set(CORE_CASES)
     assert {dict(f.case_kwargs)["goal_dz"] for f in fl} == {30.0, -30.0}
     assert all(f.kind == "both" and f.scale == 1.0 for f in fl if not f.perfect)
     assert {f.seed for f in fl} == {None, 1, 2, 3}
     assert q4.forecast_label(fl[0].settings()) == "perfect"
-    assert q4.forecast_label(fl[2].settings()) == "error"
+    assert q4.forecast_label(fl[3].settings()) == "error"
 
 
 def test_q4_quick_exact_set():
@@ -266,8 +285,8 @@ def test_q4_quick_exact_set():
     assert {(f.case, f.t_end, f.lag, f.kind, f.scale) for f in fl} == \
         {("headwind", QUICK_T_END, True, "both", 1.0)}
     assert {(dict(f.case_kwargs)["goal_dz"], f.seed, f.controller) for f in fl} == \
-        {(dz, s, c) for dz in (30.0, -30.0) for s in (None, 1) for c in ("baseline", "energy")}
-    assert len(fl) == 8
+        {(dz, s, c) for dz in (30.0, -30.0) for s in (None, 1) for c in CONTROLLERS}
+    assert len(fl) == 12
 
 
 def test_q4_savings_never_pool_perfect_and_error():
@@ -280,15 +299,15 @@ def test_q4_savings_never_pool_perfect_and_error():
                                             "scale": 1.0})
     for r in rows:
         r["forecast"] = q4.forecast_label(r)
-    sav = clean_savings(rows, ("case", "goal_dz", "forecast"))
+    sav = clean_savings(rows, ("case", "goal_dz", "forecast"), WO)
     assert {s["forecast"] for s in sav} == {"perfect", "error"}
 
 
 def test_q7_flights():
     from experiments.open_questions import q7_stability as q7
     fl = q7.flights()
-    assert len(fl) == 3 * 2 * 2
-    assert all(f.perfect for f in fl)
+    assert len(fl) == 30 and all(f.perfect for f in fl)
+    assert {f.case for f in fl} == set(CORE_CASES) and {f.controller for f in fl} == set(CONTROLLERS)
     assert {f.lag for f in fl} == {True, False}
 
 
@@ -297,8 +316,8 @@ def test_q7_quick_exact_set():
     from experiments.open_questions.common import QUICK_T_END
     fl = q7.flights(quick=True)
     assert {(f.case, f.t_end, f.lag, f.controller) for f in fl} == \
-        {("headwind", QUICK_T_END, lag, c) for lag in (True, False) for c in ("baseline", "energy")}
-    assert len(fl) == 4
+        {("headwind", QUICK_T_END, lag, c) for lag in (True, False) for c in CONTROLLERS}
+    assert len(fl) == 6
 
 
 def test_q7_second_half_stats_constant_is_zero():
@@ -330,14 +349,20 @@ def test_q7_second_half_stats_uses_second_half_and_counts_oscillations():
 def test_q6_flights():
     from experiments.open_questions import q6_forecast_error as q6
     fl = q6.flights()
-    assert len(fl) == 2 * 3 * 3 * 5 * 2 + 1 * 2 * 3 * 5 * 2 + 3 * 2 + 3 * 2 * 5 * 2 == 306
-    assert len({(f.case, f.label()) for f in fl}) == len(fl)
+    assert len({(f.case, f.label(), f.case_kwargs) for f in fl}) == len(fl)
+    assert {f.controller for f in fl} == set(CONTROLLERS)
+    for case in CORE_CASES:
+        mine = [f for f in fl if f.case == case and not f.case_kwargs]
+        assert len(mine) == (168 if case != "still_air" else 78)
     assert not [f for f in fl if f.case == "still_air" and f.kind == "scale" and f.scale > 0]
+    extra = [f for f in fl if f.case_kwargs or f.case.endswith("_light")]
+    assert len(extra) == 4 * 3 * 6
+    assert {(f.case, f.case_kwargs) for f in extra} == set(EXTRA_CASES)
+    assert all(f.perfect or (f.kind == "both" and f.scale == 1.0 and f.tau == 30.0) for f in extra)
     perfect = [f for f in fl if f.perfect]
-    assert len(perfect) == 6
+    assert len(perfect) == (5 + 4) * 3
     assert all(f.scale == 0.0 and f.seed is None for f in perfect)
     assert {f.tau for f in fl if not f.perfect} == {10.0, 30.0, 120.0}
-    assert {f.tau for f in fl if f.tau != 30.0} == {10.0, 120.0}
     assert all(f.kind == "both" and f.scale == 1.0 for f in fl if f.tau != 30.0)
 
 
@@ -347,12 +372,24 @@ def test_q6_quick_exact_set():
     fl = q6.flights(quick=True)
     got = {(f.case, f.t_end, f.lag, f.seed, f.kind, f.scale, f.tau, f.controller) for f in fl}
     want = set()
-    for c in ("baseline", "energy"):
+    for c in CONTROLLERS:
         want.add(("headwind", QUICK_T_END, True, None, "scale", 0.0, 30.0, c))
         want.add(("headwind", QUICK_T_END, True, 1, "scale", 1.0, 30.0, c))
         for tau in (30.0, 120.0):
             want.add(("headwind", QUICK_T_END, True, 1, "both", 1.0, tau, c))
-    assert got == want and len(fl) == 8
+    assert got == want and len(fl) == 12
+
+
+def test_q6_failures_by_tolerance():
+    from experiments.open_questions import q6_forecast_error as q6
+    def r(ctrl, breach, reached=True, error=""):
+        return {"case": "headwind", "case_kwargs": {}, "controller": ctrl, "error": error,
+                "reached goal": reached, "longest limit breach [s]": breach}
+    rows = [r(ZW, 0.0), r(ZW, 0.7), r(ZW, 1.5), r(ZW, 0.0, reached=False),
+            r(ZW, float("nan"), error="boom"), r("energy", 0.0), r("energy", 2.5)]
+    out = {(x["controller"], x["tolerance [s]"]): x["failures"] for x in q6.failures_by_tolerance(rows)}
+    assert out[(ZW, 0.5)] == 4 and out[(ZW, 1.0)] == 3 and out[(ZW, 2.0)] == 2
+    assert out[("energy", 0.5)] == 1 and out[("energy", 2.0)] == 1
 
 
 def test_q6_savings_never_pool_perfect_and_error():
@@ -362,7 +399,7 @@ def test_q6_savings_never_pool_perfect_and_error():
         for c, e in (("baseline", 100.0), ("energy", 90.0)):
             rows.append(_row(c, seed, e) | {"case": "headwind", "variant": "", "kind": "scale",
                                             "scale": scale, "tau": 30.0})
-    sav = clean_savings(rows, ("case", "kind", "scale", "tau"))
+    sav = clean_savings(rows, ("case", "kind", "scale", "tau"), WO)
     assert {s["scale"] for s in sav} == {0.0, 1.0}
 
 

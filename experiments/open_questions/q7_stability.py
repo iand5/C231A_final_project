@@ -1,5 +1,5 @@
 """Q7: is the flight stable, with and without actuator lag?  Perfect forecast, each case x lag on/off
-x both controllers.  Besides the usual metrics, each flight gets three numbers over the second half
+x all three controllers.  Besides the usual metrics, each flight gets three numbers over the second half
 of its own flight time (t >= t_end_of_flight / 2, so a flight that ends at the goal is split at its
 own midpoint):
 
@@ -19,18 +19,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from analysis.plots import _style, color, INK, MUTED
-from experiments.open_questions.common import (CASES, QUICK_T_END, ROOT, Flight, clean_savings,
-                                               load_log, parser, run_all, write_table)
+from experiments.open_questions.common import (CONTROLLERS, CORE_CASES, QUICK_T_END, ROOT, Flight,
+                                               case_set, case_title, load_log, parser, run_all,
+                                               savings_all, write_table)
 
 OUT = ROOT / "q7"
 OSC_BAND = 0.05
 
 
 def flights(quick=False):
-    cases = ("headwind",) if quick else CASES
     t_end = QUICK_T_END if quick else Flight.t_end
-    return [Flight(case=case, controller=ctrl, seed=None, lag=lag, t_end=t_end)
-            for case in cases for lag in (True, False) for ctrl in ("baseline", "energy")]
+    return [Flight(case=case, case_kwargs=ck, controller=ctrl, seed=None, lag=lag, t_end=t_end)
+            for case, ck in case_set(quick) for lag in (True, False) for ctrl in CONTROLLERS]
 
 
 def _count_crossings(x, band):
@@ -54,7 +54,7 @@ def second_half_stats(log):
 
 
 def plot_stability(rows, path):
-    cases = [c for c in CASES if any(r["case"] == c for r in rows)]
+    cases = [c for c in CORE_CASES if any(r["case"] == c for r in rows)]
     fig, axes = plt.subplots(2, len(cases), figsize=(4.8 * len(cases), 5.6), squeeze=False, sharex="col")
     for j, case in enumerate(cases):
         for ax in axes[:, j]:
@@ -67,7 +67,7 @@ def plot_stability(rows, path):
                       label=f"{r['controller']}, lag {'on' if r['lag'] else 'off'}")
             axes[0][j].plot(log.t, log.s[:, 2], **kw)
             axes[1][j].plot(log.t, log.s[:, 1], **kw)
-        axes[0][j].set_title(case.replace("_", " "), color=INK, fontsize=10)
+        axes[0][j].set_title(case_title(case), color=INK, fontsize=10)
         axes[1][j].set_xlabel("time [s]", color=MUTED)
     axes[0][0].set_ylabel("airspeed V [m/s]", color=MUTED)
     axes[1][0].set_ylabel("altitude z [m]", color=MUTED)
@@ -85,7 +85,7 @@ def main(argv=None):
         if not r["error"]:
             r.update(second_half_stats(load_log(Flight.from_row(r))))
     write_table(rows, OUT / "table.csv")
-    sav = clean_savings(rows, ("case", "lag"))
+    sav = savings_all(rows, ("case", "lag"))
     write_table(sav, OUT / "savings.csv")
     for r in rows:
         if r["error"]:
@@ -96,7 +96,7 @@ def main(argv=None):
               f"osc {r['V oscillations, 2nd half']:3d}  reached {r['reached goal']}  "
               f"within limits {r['within limits']}")
     for s in sav:
-        print(f"{s['case']:10s} lag {s['lag']!s:5s} pairs {s['pairs clean']:2d}  "
+        print(f"{s['case']:14s} lag {s['lag']!s:5s} vs {s['vs']:28s} pairs {s['pairs clean']:2d}  "
               f"saving {s['mean saving [%]']:6.2f} %  baseline fails {s['baseline failures']}  "
               f"energy fails {s['energy failures']}")
     plot_stability(rows, OUT / "stability.png")

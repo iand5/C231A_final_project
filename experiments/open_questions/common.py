@@ -49,6 +49,19 @@ def case_title(case, case_kwargs=()):
     return f"{'headwind' if wx < 0 else 'tailwind'} {abs(wx):g} m/s"
 
 
+def case_set(quick=False, extras=False):
+    """(case, case_kwargs) pairs a script flies: the core cases, plus the extra cases if asked.
+    --quick flies headwind only."""
+    if quick:
+        return [("headwind", ())]
+    return [(c, ()) for c in CORE_CASES] + (list(EXTRA_CASES) if extras else [])
+
+
+class Kwargs(dict):
+    """A dict that can be a group key (hashable); prints and writes to CSV like a plain dict."""
+    __hash__ = lambda self: hash(tuple(sorted(self.items())))
+
+
 def _fmt(v):
     return re.sub(r"[^A-Za-z0-9._=-]", "", f"{v:g}" if isinstance(v, float) else str(v))
 
@@ -87,8 +100,8 @@ class Flight:
     def settings(self):
         return {"case": self.case, "controller": self.controller, "seed": self.seed,
                 "scale": self.scale, "kind": self.kind, "tau": self.tau, "lag": self.lag,
-                "t_end": self.t_end, "case_kwargs": dict(self.case_kwargs),
-                "controller_kwargs": dict(self.controller_kwargs), "variant": self.variant}
+                "t_end": self.t_end, "case_kwargs": Kwargs(self.case_kwargs),
+                "controller_kwargs": Kwargs(self.controller_kwargs), "variant": self.variant}
 
     @classmethod
     def from_row(cls, row):
