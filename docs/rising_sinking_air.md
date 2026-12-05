@@ -101,7 +101,7 @@ use on the same trip. No file in `flightlab/` was changed.
 **Rising air.** The optimum does three things the energy MPC does not:
 
 1. It flies the whole trip at a low, nearly constant throttle (about 0.09, against 0.185 in cruise).
-2. It pays for that by descending 21 m before the column, to 78 m.
+2. It pays for that by descending 22 m before the column, to 78 m.
 3. It takes the height back inside the column at the minimum planning speed (10.9 m/s) and tops out
    at 124 m, low enough to glide to the goal without running into the goal cone.
 
@@ -215,7 +215,7 @@ not tested.
 | Sinking, `eta_ref` = 0.45 | 11278 | 11391 | 11349 | 11394 |
 
 With N = 40 and 60 the plane does dip before the column (to 97 and 95 m), but it still climbs to
-161 m. The window sees the column sooner; it does not change what `eta_ref` asks for. The
+161 to 162 m. The window sees the column sooner; it does not change what `eta_ref` asks for. The
 uniform-wind report found N = 40 much better in steady rising air, so this depends on the wind. Why
 the longer windows are worse here was not tested. The time within 0.5 m/s of V_min grows with the
 window (26, 35 and 46 s for N = 20, 40, 60), which Yuki's still-air report also found.
