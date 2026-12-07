@@ -67,7 +67,7 @@ DDAGGERED = {}             # {table: [note]} for cells that left negative-baseli
 
 def neg_note_file(table):
     """Caption sentence for the double-dagger cells of one table ("" if none); written to
-    tables/ddag_notes.tex (as \ddagnote{<table>}) so the caption lists exactly the cells marked."""
+    tables/ddag_notes.tex (as \\ddagnote{<table>}) so the caption lists exactly the cells marked."""
     notes = DDAGGERED.get(table)
     if not notes:
         return ""
@@ -429,6 +429,55 @@ def why_tables():
             rows)
 
 
+# ---------------------------------------------------------------- follow-up: eta_ref from the forecast
+def eta_forecast_table():
+    """Savings of the energy MPC at eta_ref 0.45 and at the forecast eta_ref, against each baseline."""
+    sav = index(q("eta_forecast", "savings"), "case", "case_kwargs", "kind", "scale", "variant", "vs")
+    eta = {(r["case"], ck(r["case_kwargs"])): r["eta_ref [-]"] for r in q("eta_forecast", "eta")}
+    rows, groups = [], []
+    for case, kw in ALL_CASES:
+        groups.append(len(rows))
+        kind = "added" if case == "still_air" else "both"
+        sets = [("perfect", "scale", 0.0)] + [(f"{kind} $\\times${s:g}", kind, s)
+                                             for s in ((1.0,) if (case, kw) in EXTRA_CASES else (1.0, 2.0))]
+        for label, k, sc in sets:
+            cells = []
+            for b in BASELINES:
+                for v in ("eta 0.45", "eta forecast"):
+                    cells.append(cell(sav.get((case, kw, k, sc, v, b)), perfect=(sc == 0.0),
+                                      flag=f"eta_forecast {case} {kw} {label} {v} {b}",
+                                      where=f"{title(case, kw)} {label}, {v}, vs {'ZW' if b == ZW else 'WO'}"))
+            rows.append([title(case, kw) if len(rows) == groups[-1] else "",
+                         f(eta[(case, kw)], 3) if len(rows) == groups[-1] else "", label] + cells)
+    tabular("eta_forecast", "lrlrrrr", ["Case", "$\\eta_{\\mathrm{ref}}$", "Forecast", "vs ZW, 0.45",
+                                         "vs ZW, forecast", "vs WO, 0.45", "vs WO, forecast"], rows,
+            groups=groups[1:])
+    t = q("eta_forecast")
+    for v in ("eta 0.45", "eta forecast"):
+        e = [r for r in t if r["controller"] == ENERGY and r["variant"] == v]
+        print(f"eta_forecast {v}: clean {sum(not failed(r) for r in e)} of {len(e)}")
+    wo = {(r["case"], ck(r["case_kwargs"]), r["kind"], r["scale"], r["seed"]): r for r in t
+          if r["controller"] == WO}
+    for v in ("eta 0.45", "eta forecast"):
+        w = n = 0
+        for r in t:
+            if r["controller"] == ENERGY and r["variant"] == v and not failed(r):
+                b = wo[(r["case"], ck(r["case_kwargs"]), r["kind"], r["scale"], r["seed"])]
+                if not failed(b):
+                    n += 1
+                    w += r["fair energy [J]"] < b["fair energy [J]"]
+        print(f"eta_forecast {v}: beats WO in {w} of {n} clean pairs")
+    for r in t:
+        if r["case"] == "headwind" and r["scale"] == 2.0 and r["controller"] == ENERGY:
+            print(f"eta_forecast headwind both x2 seed {r['seed']} {r['variant']}: clean {not failed(r)}, "
+                  f"time below V_min {r['time below V_min [s]']:.2f} s, longest breach "
+                  f"{r['longest limit breach [s]']:.2f} s")
+    for r in t:
+        if r["controller"] == ENERGY and r["seed"] is None:
+            print(f"eta_forecast perfect {r['case']} {r['case_kwargs']} {r['variant']}: final altitude error "
+                  f"{r['final altitude error [m]']:+.1f} m, fair energy {r['fair energy [J]']:.0f} J")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     q1p = perfect_q1()
@@ -444,9 +493,10 @@ def main():
     q6_tables()
     q7_table()
     why_tables()
+    eta_forecast_table()
     # Caption notes for the double-dagger cells: \ddagnote{<table>} in the report (empty if none).
     notes = ["\\expandafter\\def\\csname ddagnote-" + name + "\\endcsname{" + neg_note_file(name) + "}"
-             for name in ("q6_zw", "q6_wo", "q6_tau", "q6_extra")]
+             for name in ("q6_zw", "q6_wo", "q6_tau", "q6_extra", "eta_forecast")]
     (OUT / "ddag_notes.tex").write_text("\n".join(notes) + "\n", encoding="utf-8")
     for p in sorted(OUT.glob("*.tex")):
         print(p.relative_to(ROOT_DIR))

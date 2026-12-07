@@ -175,7 +175,7 @@ t = 130.6 s). Yuki's off-trim start test was not repeated.
 1. **η_ref per wind.** Set η_ref to the marginal efficiency at the best speed
    (`flightlab.model.trim.eta_ref`) and the large drifts go; E is then within 0.3% of WO, or ahead of it in
    rising air. In strong lift η_ref must be at least the largest marginal efficiency at zero throttle (0.600),
-   or the plan buys height it cannot use.
+   or the plan buys height it cannot use. Tested afterwards with η_ref set from the forecast: see below.
 2. **Option B: λ from measured energy.** Set λ from the fair energy per meter actually flown. It needs the
    team's agreement and was not tested. Q1 suggests a small gain in steady wind (table λ changes the saving by
    at most 0.08 points).
@@ -185,6 +185,24 @@ t = 130.6 s). Yuki's off-trim start test was not repeated.
 4. **Relation to Yuki's still-air findings.** The end-of-window dive shows in every case (correlation only).
    The pre-goal slow-down shows where the plane is near the goal altitude. The terminal-constraint and
    corner-rounding options are not on `main`, so they were not tested.
+
+## Follow-up: η_ref from the forecast (report Section 4.1, added 12/6)
+
+Rule: once before the flight, from the forecast wind, η_ref = the marginal efficiency at the best speed and
+the level-flight throttle there (clipped at 0 in strong lift). Values: 0.449 (still air), 0.471 / 0.459
+(headwind 6 / 3), 0.433 / 0.440 (tailwind 8 / 4), 0.495 / 0.600 (rising 0.5 / 1), 0.440 / 0.438 (sinking 0.5 / 1).
+Flown in all 9 cases, perfect forecast and errors ("both" ×1 and ×2, seeds 1-5; still air "added"), 79
+settings; script `experiments/open_questions/eta_forecast.py`, table `tables/eta_forecast.tex`.
+
+- **Perfect forecast, against WO:** rising 0.5 m/s −10.29% → +1.77%; rising 1 m/s 2519 J worse → 119 J better;
+  headwinds and sinking air lose 0.14-0.42% instead of 0.62-1.40%; still air unchanged; both tailwinds slightly
+  worse (+0.34 → −0.15%, +0.11 → −0.10%).
+- **With errors:** the rising-air gain holds (−19.26% → +3.97% against WO at 0.5 m/s; 1610 J worse → 79 J
+  better at 1 m/s). E beats WO in 30 of 56 clean pairs (25 of 54 at 0.45). Clean flights: 59 of 79 (58 at 0.45).
+- **Not fixed:** the tailwind failures below V_min. In the headwind at twice the error E fails 4 of 5 flights
+  (2 of 5 at 0.45); a possible reason, not tested, is that the 17 m drift-up at 0.45 is a height reserve.
+- One value per flight only suits steady wind; Landon's trip optimum is the extension for a wind that changes
+  along the route (both give 0.440 in sinking air).
 
 ## Appendix: snippets
 

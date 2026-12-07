@@ -66,6 +66,7 @@ Does the $\lambda$ update work? & Yes, but in cruise 3.4\% (headwind) and 2.6\% 
 Sensitivity to $\etaref$ & High. 0.45 is the best of 0.35/0.45/0.6, but the matched value (0.471 headwind) cuts the climb
  from 17.6 to 0.9 m. In the tailwind the matched 0.433 overshoots into a 5.9 m climb. &
  High. Matched 0.495 (rising) turns $-$10.29\% into +1.77\% against WO. At 0.35 the rising flight fails and costs +186\%.\\
+$\etaref$ from the forecast (follow-up, report 4.1) & One value per flight from the forecast wind. Perfect forecast: headwind $-$1.40 $\to$ $-$0.14\% against WO; tailwind slightly worse (+0.34 $\to$ $-$0.15\%). With errors it does not fix the tailwind failures, and in the headwind at twice the error it fails 4 of 5 (2 of 5 at 0.45). & Rising 0.5: $-$10.29 $\to$ +1.77\% against WO (perfect), $-$19.26 $\to$ +3.97\% (errors). Rising 1: 2519 J worse $\to$ 119 J better. Sinking: loss to WO under 0.5\%.\\
 Is 10 s long enough? & Yes: $N = 20$ is best in the headwind and ties $N = 40$ in the tailwind. &
  Rising: $N = 40$ is better ($-$4.92\% against WO). Sinking: $N = 10$ is best (+0.03\% against WO).\\
 Reaches the goal? & Perfect forecast: yes. With errors and goal $\pm$30 m the energy MPC fails 5 of 12 flights (limit breaches);

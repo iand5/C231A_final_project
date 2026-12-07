@@ -23,7 +23,7 @@
 \title{Steady wind: what the energy MPC does in uniform horizontal and vertical wind, and why}
 \author{Eric Lee}
 \date{ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind\\[4pt]
-4 December 2026. Code: branch \texttt{eric/uniform-wind-tests} (rebased on \texttt{main} f84e7e6). Flights at data commit 967cfc9; tables and PDFs at the final-review commit
+4 December 2026, Section 4.1 added 6 December. Code: branch \texttt{eric/uniform-wind-tests} (rebased on \texttt{main} f84e7e6). Flights at data commit 967cfc9; tables and PDFs at the final-review commit
 that follows e001f67.}
 
 \newcommand{\ddagnote}[1]{\csname ddagnote-#1\endcsname}
@@ -66,6 +66,14 @@ more than a quarter of the clean pairs, the cell reads ``not meaningful'' and gi
 \item \textbf{In rising air of 1 m/s the energy MPC pays to climb.} It spends 3364 J of battery to climb to the
   top of the goal cone, while the baselines spend 98 and 10 J. The height is worth nothing at the goal. With
   $\etaref = 0.6$ the paid climb disappears and the energy MPC ends 119 J better than \WO.
+\item \textbf{Follow-up (6 December): $\etaref$ set from the forecast wind works, mostly.} One value per flight,
+  computed before take-off from the forecast (Section~\ref{sec:etafc}). With a perfect forecast it turns rising air
+  from a loss into a win against \WO{} ($-10.29\% \to +1.77\%$ at 0.5 m/s; 2519 J worse $\to$ 119 J better at 1 m/s),
+  cuts the loss in the headwinds and sinking air to under 0.5\%, and removes most of the altitude drift (end error 7.8--11.6 m
+  $\to$ 0.3--4.5 m in six of the eight wind cases). With forecast error the rising-air gain holds ($-19.26\% \to +3.97\%$ against \WO), the
+  energy MPC beats \WO{} in 30 of 56 clean pairs (25 of 54 at 0.45), and the number of clean flights is unchanged
+  (59 against 58 of 79). It does not fix the tailwind failures, and in the headwind at twice the default error it
+  fails 4 of 5 flights against 2 of 5 at 0.45.
 \end{itemize}
 
 \FloatBarrier
@@ -389,7 +397,8 @@ off-trim start test was not repeated here.
   throttle's marginal efficiency at the best speed, \texttt{flightlab.model.trim.eta\_ref}), it removes the large
   drifts and brings the energy MPC to within 0.3\% of \WO, or ahead of it in rising air. It does not explain the
   residual 3 to 6 m climb, and in the tailwind it overshoots. In strong lift, $\etaref$ must be at least the largest
-  marginal efficiency at zero throttle, or the plan buys height it cannot use (Section 2.4).
+  marginal efficiency at zero throttle, or the plan buys height it cannot use (Section 2.4). Tested in all nine
+  cases with and without forecast error after the report was first shared: Section~\ref{sec:etafc}.
 \item \textbf{Option B: $\lambda$ from measured energy.} Set $\lambda$ from the fair energy per meter actually flown,
   which here is within $-0.3$ to $+1.9\%$ of the table, instead of from the optimistic plan. This needs the team's
   agreement and was not tested. Q1 suggests the gain in steady wind is small: the table value changes the saving by
@@ -409,6 +418,49 @@ off-trim start test was not repeated here.
   forecast error both wind-aware controllers then dip below $\Vmin$ (75 and 50 of 115 flights). This is consistent with
   a too-small speed margin, but it was not tested.
 \end{enumerate}
+
+\subsection{Tested after the first version: $\etaref$ from the forecast}\label{sec:etafc}
+\textbf{Rule.} Once, before the flight, from the forecast the controller is given (in steady wind this is one value):
+take the best speed $V^*$ for the forecast wind from the speed-to-fly table (the one \WO{} uses), the level-flight
+throttle $\delta^*$ at $V^*$ in that wind (clipped at 0: in strong lift the motor is off), and set $\etaref$ to the
+marginal efficiency of the propulsion at $(V^*, \delta^*)$ (\texttt{flightlab.model.trim.eta\_ref}). This is the
+matching of Section~\ref{sec:eta}, made automatic. The values are in Table~\ref{tab:etafc}; they range from 0.433
+(tailwind 8 m/s) to 0.600 (rising 1 m/s, motor off). Nothing in \texttt{flightlab/} changes: the value is passed as
+the existing \texttt{eta\_ref} option.
+
+\textbf{Flights.} The nine steady-wind cases. Core wind cases: perfect forecast and error kind ``both'' at sizes 1
+and 2, seeds 1--5; still air: ``added'' errors (scaling a zero forecast does nothing); extra cases: perfect and
+``both'' $\times 1$. 79 settings, four controllers each (both baselines, the energy MPC at 0.45 and at the forecast
+value); only the last is new (79 flights, all clean of solver errors). Script:
+\texttt{experiments/open\_questions/eta\_forecast.py}. Same counting rules as Q6.
+
+\begin{table}[htbp]\caption{The energy MPC at $\etaref = 0.45$ and at the forecast value: saving against each
+baseline [\%], ``mean (clean pairs; baseline failures/energy failures)''. $^\dagger$: mean and median differ by more
+than 5 points (outlier seeds). \protect\negrule{} \protect\ddagnote{eta_forecast}}\label{tab:etafc}\tab{eta_forecast}\end{table}
+
+\textbf{What it does.}
+\begin{itemize}
+\item \emph{Perfect forecast.} Against \WO{} the energy MPC goes from $-10.29\%$ to $+1.77\%$ in rising air of
+  0.5 m/s and from 2519 J worse to 119 J better at 1 m/s. In the headwinds and sinking air the loss shrinks to
+  0.14--0.42\%. In still air nothing changes ($\etaref = 0.449$). In both tailwinds it is slightly worse ($+0.34 \to
+  -0.15\%$ and $+0.11 \to -0.10\%$): the rule overshoots there, as Section~\ref{sec:eta} found. The altitude error at
+  the end drops from 7.8--11.6 m to 0.3--4.5 m in the other wind cases, with two exceptions: tailwind 4 m/s (4.2 m
+  either way) and rising 1 m/s, where the plane still ends at the cone top (+11.1 m) but now with 2639 J less fair
+  energy.
+\item \emph{Forecast error, default size.} The rising-air gain holds: $-19.26\% \to +3.97\%$ against \WO{} at
+  0.5 m/s (5 clean pairs), 1610 J worse $\to$ 79 J better at 1 m/s. Elsewhere the changes are within about half a
+  point either way. Over all 79 settings the energy MPC beats \WO{} in 30 of 56 clean pairs, against 25 of 54 at
+  0.45, and has 59 clean flights against 58.
+\item \emph{What it does not fix.} The tailwind failures (below $\Vmin$) stay: 1 and 0 of 5 clean at sizes 1 and 2,
+  against 0 and 0. In the headwind at twice the default error it fails 4 of 5 flights (all below $\Vmin$, one by
+  0.12 s over the 0.5 s tolerance), against 2 of 5 at 0.45. A possible reason, not tested: at 0.45 the plane drifts
+  about 17 m up, and that height is a reserve it can dive into when the true headwind is stronger than forecast. In
+  sinking air at twice the error it goes the other way (4 of 5 clean against 3 of 5).
+\item \emph{Scope.} One value from the start point only suits steady wind. Where the wind changes along the route
+  (Landon's rising and sinking column) the trip-optimum value is the natural extension; in sinking air the two agree
+  (0.440 here, 0.440 there).
+\end{itemize}
+Small differences (under about half a point) rest on 1 or 5 flights per cell and should be read as noise.
 
 \FloatBarrier
 \section{Files and how to reproduce}
@@ -436,6 +488,7 @@ python -m experiments.open_questions.q7_stability --workers 14 --fresh
 python -m experiments.open_questions.q6_forecast_error --workers 14 --fresh  # incl. top-up
 python -m experiments.open_questions.q5_cost_metric
 python -m experiments.open_questions.why --workers 14
+python -m experiments.open_questions.eta_forecast --workers 14   # Section 4.1, after Q1 and Q6
 python -m analysis.uniform_wind_figures      # figures, summary.csv, failures CSV
 python reports/uniform_wind/tables.py        # tables/*.tex
 cd reports/uniform_wind && pdflatex report.tex && pdflatex report.tex

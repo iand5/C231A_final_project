@@ -686,3 +686,17 @@ def test_table_cell_formats():
     assert t.cell(_sav({1: -2.0, 2: -4.0, 3: -3.0, 4: 1.0, 5: 0.0}, neg=2, extra=771.0))         == "not meaningful (energy MPC +771 J) (7; 0/0)"                       # 2 of 7: over a quarter
     assert t.cell(_sav({}, neg=1, extra=1661.0), perfect=True) == "not meaningful (energy MPC +1661 J)"
     assert t.cell(_sav({}, n=0, b=2)) == "-- (0; 2/0)"
+
+
+def test_eta_forecast_rule_and_flights():
+    from experiments.open_questions import eta_forecast as ef
+    eta, V, dt = ef.eta_from_forecast("still_air")
+    assert eta == pytest.approx(0.449, abs=0.002) and dt > 0
+    assert ef.eta_from_forecast("headwind")[0] == pytest.approx(0.4708, abs=1e-4)
+    eta1, _, dt1 = ef.eta_from_forecast("rising_uniform", (("wz", 1.0),))
+    assert dt1 == 0.0 and eta1 == pytest.approx(0.6, abs=1e-3)      # strong lift: motor off, throttle clipped
+    fl = ef.flights()
+    assert len(fl) == 4 * (4 * 11 + 11 + 4 * 6)                      # 4 controllers x 79 settings
+    fc = [f for f in fl if f.variant == ef.FORECAST]
+    assert all(dict(f.controller_kwargs)["eta_ref"] != 0.45 for f in fc if f.case != "still_air")
+    assert {f.variant for f in fl if f.controller == "energy"} == {ef.FIXED, ef.FORECAST}
