@@ -121,6 +121,43 @@ def profiles(fields, controllers=("WO", "E045", "Ereplan", "Ereplan_m")):
         plt.close(fig)
 
 
+def eta_along_trip(fields):
+    """Per wind: the local matched eta_ref along the route, the trip optimum's marginal efficiency, and
+    the values the per-flight and per-re-plan energy MPCs used."""
+    from experiments.custom.eta import matched_eta
+    from experiments.custom.fields import field as make_field
+    from experiments.custom.study import optimum_eta
+    from flightlab.model.trim import eta_ref
+    from flightlab.simulator import Log
+    fig, axs = plt.subplots(len(fields), 1, figsize=(7.0, 1.55 * len(fields) + 0.6), sharex=True)
+    xs = np.linspace(0, 1500, 301)
+    for ax, f in zip(axs, fields):
+        fld = make_field(f)
+        w = np.array([fld(x, 100.0)[0] for x in xs])
+        ax.plot(xs, matched_eta(w[:, 0], w[:, 1]), color="#9c9c9c", lw=3, label="matched to local wind")
+        o = np.load(Spec("perfect", f, "optimum").path)
+        s, u = o["s"][:-1], o["u"]
+        on = u[:, 0] > 0.02
+        e = np.full(len(s), np.nan)
+        e[on] = [eta_ref(V, d) for V, d in zip(s[on, 2], u[on, 0])]
+        ax.plot(s[:, 0], e, color="#000000", lw=1.2, label="trip optimum (motor on)")
+        ax.axhline(optimum_eta(f), color=COLOR["Eoracle"], lw=1.5, ls=(0, (4, 2)),
+                   label="oracle: one value per trip")
+        ax.axhline(0.45, color=COLOR["E045"], lw=1.5, ls=(0, (1, 1.5)), label="fixed 0.45")
+        for c in ("Eflight", "Ereplan"):
+            log = Log.load(Spec("perfect", f, c).path)
+            xc = np.interp(log.ctrl["t"], log.t, log.s[:, 0])
+            ax.plot(xc, log.ctrl["eta_ref"], color=COLOR[c], lw=2, label=LABEL[c])
+        ax.set_ylim(0.42, 0.62)
+        ax.set_ylabel(FIELD_LABEL[f], fontsize=8)
+    axs[0].legend(ncol=3, fontsize=7, frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.02))
+    axs[-1].set_xlabel("distance along route [m]")
+    fig.supylabel("eta_ref (marginal efficiency) [-]", fontsize=9, color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG / "eta_along_trip.png", dpi=170)
+    plt.close(fig)
+
+
 # ------------------------------------------------------------------ forecast errors
 def pair_savings(rows, energy, base):
     """{(field, scale): [saving % per seed]} over clean pairs; and failures {(field, scale, ctrl): n}."""
@@ -257,6 +294,7 @@ def main():
     fields = fields_of(rows)
     headline(rows, fields)
     profiles(fields)
+    eta_along_trip(fields)
     errors_figure(rows, fields)
     tables(rows, fields)
     print("wrote", FIG, "and", OUT / "tables.md")

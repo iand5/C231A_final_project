@@ -2,7 +2,8 @@
 
 Dillon Alcouffe, 12/6. Branch `dillon/custom`, built on `main` (f84e7e6). No file in `flightlab/` was
 changed. Every number comes from `reports/custom/summary.csv` (420 closed-loop flights and 5 trip
-optima); the full tables are in [`reports/custom/tables.md`](../reports/custom/tables.md).
+optima); the full tables are in [`reports/custom/tables.md`](../reports/custom/tables.md) and the full
+report, with the reasoning, is [`reports/custom/report.pdf`](../reports/custom/report.pdf).
 
 ## TL;DR
 

@@ -1,0 +1,28 @@
+/* Print styles for report.pdf (built by build_pdf.py with headless Chrome). Adapted from Landon's reports/rising_sinking_air/pdf.css. */
+@page { size: letter; margin: 2cm; }
+* { box-sizing: border-box; }
+body { font-family: "Latin Modern Roman", "CMU Serif", Georgia, "Times New Roman", serif;
+       font-size: 10.5pt; line-height: 1.38; color: #111; margin: 0; }
+code, pre { font-family: Menlo, Consolas, monospace; font-size: 0.86em; }
+pre { background: #f4f3f0; padding: 8px 10px; white-space: pre-wrap; break-inside: avoid; }
+h1 { font-size: 17pt; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 13pt; margin: 20px 0 6px; break-after: avoid; }
+h3 { font-size: 11pt; margin: 14px 0 4px; break-after: avoid; }
+p { margin: 6px 0; }
+ul, ol { margin: 6px 0; padding-left: 20px; }
+li { margin: 3px 0; }
+img { max-width: 100%; display: block; margin: 8px auto; break-inside: avoid; }
+a { color: inherit; text-decoration: none; }
+
+table { border-collapse: collapse; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+th, td { padding: 3px 9px; text-align: left; vertical-align: top; }
+th { border-top: 1.2px solid #111; border-bottom: 0.7px solid #111; font-weight: bold; }
+tr:last-child td { border-bottom: 1.2px solid #111; }
+
+/* ---- report ---- */
+.report .byline { color: #333; margin-bottom: 10px; }
+.report img { max-height: 15cm; }
+
+.report em { color: #333; }
+.report p.cap { font-size: 9pt; margin-top: -2px; color: #333; }
+.report td, .report th { white-space: normal; }
