@@ -478,6 +478,49 @@ def eta_forecast_table():
                   f"{r['final altitude error [m]']:+.1f} m, fair energy {r['fair energy [J]']:.0f} J")
 
 
+# ---------------------------------------------------------------- follow-up: the corner in d (d_eps)
+def corner_table():
+    """d_eps 1 m (today) vs 10 m: solver work near the goal, clean flights, energy, saving against WO."""
+    t = q("corner")
+    sav = index(q("corner", "savings"), "case", "case_kwargs", "kind", "scale", "variant", "vs")
+    V = ("corner 1 m", "corner 10 m")
+    E = [r for r in t if r["controller"] == ENERGY]
+    clean = lambda r: not failed(r)
+    rows, groups = [], []
+    for case, kw in ALL_CASES:
+        groups.append(len(rows))
+        for label, k, sc in (("perfect", "scale", 0.0), ("both $\\times$1", "both", 1.0)):
+            g = {v: sorted((r for r in E if r["case"] == case and ck(r["case_kwargs"]) == kw and r["kind"] == k
+                            and r["scale"] == sc and r["variant"] == v), key=lambda r: r["seed"] or 0) for v in V}
+            med = [f(float(np.nanmedian([r["median iterations near goal [-]"] for r in g[v]]))) for v in V]
+            worst = [f(float(np.nanmax([r["worst solve near goal [ms]"] for r in g[v]]))) for v in V]
+            cl = [str(sum(map(clean, g[v]))) for v in V]
+            d = [b["fair energy [J]"] - a["fair energy [J]"] for a, b in zip(*(g[v] for v in V))]
+            rows.append([title(case, kw) if len(rows) == groups[-1] else "", label,
+                         f"{med[0]} / {med[1]}", f"{worst[0]} / {worst[1]}", f"{cl[0]} / {cl[1]} of {len(g[V[0]])}",
+                         f(float(np.mean(d)), 0, sign=True)]
+                        + [cell(sav.get((case, kw, k, sc, v, WO)), perfect=(sc == 0.0),
+                                flag=f"corner {case} {kw} {label} {v}", where=f"{title(case, kw)} {label}, {v}")
+                           for v in V])
+    tabular("corner", "llrrrrrr", ["Case", "Forecast", "Iterations near goal", "Worst solve near goal [ms]",
+                                   "Clean", "Fair 10 m $-$ 1 m [J]", "vs WO, 1 m", "vs WO, 10 m"], rows,
+            groups=groups[1:])
+    for v in V:
+        rs = [r for r in E if r["variant"] == v]
+        print(f"corner {v}: median iterations before {np.nanmedian([r['median iterations before [-]'] for r in rs]):.0f}"
+              f" / near goal {np.nanmedian([r['median iterations near goal [-]'] for r in rs]):.0f}; worst near-goal "
+              f"solve {np.nanmax([r['worst solve near goal [ms]'] for r in rs]):.0f} ms; near-goal solves > 500 ms "
+              f"{sum(r['solves near goal > 500 ms'] for r in rs)}; solver failures {sum(r['solver failures'] for r in rs)}"
+              f"; clean {sum(map(clean, rs))} of {len(rs)}")
+    pairs = {}
+    for r in E:
+        pairs.setdefault((r["case"], ck(r["case_kwargs"]), r["kind"], r["scale"], r["seed"]), {})[r["variant"]] = r
+    d = [p[V[1]]["fair energy [J]"] - p[V[0]]["fair energy [J]"] for p in pairs.values()]
+    flips = [k for k, p in pairs.items() if clean(p[V[0]]) != clean(p[V[1]])]
+    print(f"corner fair 10 m - 1 m: mean {np.mean(d):+.1f} J, median {np.median(d):+.1f} J, "
+          f"range {min(d):+.0f} to {max(d):+.0f} J; clean status changed in {len(flips)} flights {flips}")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     q1p = perfect_q1()
@@ -494,9 +537,10 @@ def main():
     q7_table()
     why_tables()
     eta_forecast_table()
+    corner_table()
     # Caption notes for the double-dagger cells: \ddagnote{<table>} in the report (empty if none).
     notes = ["\\expandafter\\def\\csname ddagnote-" + name + "\\endcsname{" + neg_note_file(name) + "}"
-             for name in ("q6_zw", "q6_wo", "q6_tau", "q6_extra", "eta_forecast")]
+             for name in ("q6_zw", "q6_wo", "q6_tau", "q6_extra", "eta_forecast", "corner")]
     (OUT / "ddag_notes.tex").write_text("\n".join(notes) + "\n", encoding="utf-8")
     for p in sorted(OUT.glob("*.tex")):
         print(p.relative_to(ROOT_DIR))

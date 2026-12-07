@@ -14,6 +14,10 @@ to stop at the goal point. Only the part of the horizontal gap still ahead count
     d = sqrt( gap_ahead^2 + (z - z_G)^2 ),   gap_ahead = smooth max(x_G - x, 0)
 The run itself still ends when the plane is within r_G of the goal point.
 
+Corner width d_eps [m] (option, default 1 m): how far the smooth max is rounded. Once the window reaches
+past the goal, gap_ahead is nearly 0 and d is close to |z - z_G|, a V with its corner at the goal altitude;
+IPOPT needs many more iterations there. A larger d_eps rounds that corner (gap_ahead at x_G is d_eps / 2).
+
 Minimum progress: d_0 - d_N >= DD_MIN, relaxed near the end so it never asks for more than reaching
 the goal (d_N <= max(d_0 - DD_MIN, r_G / 2)).
 """
@@ -32,13 +36,14 @@ class EnergyMPC(MPCBase):
     name = "energy"
 
     def __init__(self, forecast, goal, u_prev, eta_ref=P.ETA_REF, lam0=P.LAMBDA_0,
-                 update_lambda=True, dd_min=P.DD_MIN, **kw):
+                 update_lambda=True, dd_min=P.DD_MIN, d_eps=1.0, **kw):
         self.eta_ref, self.lam, self.update_lambda, self.dd_min = eta_ref, lam0, update_lambda, dd_min
+        self.d_eps = d_eps
         super().__init__(forecast, goal, u_prev, **kw)
 
     def distance(self, x, z):
         xG, zG = self.goal
-        return ca.sqrt(smooth_pos(xG - x)**2 + (z - zG)**2 + 1e-6)
+        return ca.sqrt(smooth_pos(xG - x, eps=self.d_eps)**2 + (z - zG)**2 + 1e-6)
 
     def _cost(self):
         S, U, N, dt = self.S, self.U, self.N, self.dt

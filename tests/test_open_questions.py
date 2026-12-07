@@ -700,3 +700,23 @@ def test_eta_forecast_rule_and_flights():
     fc = [f for f in fl if f.variant == ef.FORECAST]
     assert all(dict(f.controller_kwargs)["eta_ref"] != 0.45 for f in fc if f.case != "still_air")
     assert {f.variant for f in fl if f.controller == "energy"} == {ef.FIXED, ef.FORECAST}
+
+
+def test_corner_option_and_flights():
+    import numpy as np
+    from experiments.open_questions import corner
+    from flightlab.mpc.energy import EnergyMPC
+    from flightlab.wind import cases
+    c = cases.get("still_air")
+    u0 = np.array([0.18, 0.1])
+    default, wide = EnergyMPC(c.forecast, c.goal, u0), EnergyMPC(c.forecast, c.goal, u0, d_eps=10.0)
+    assert default.d_eps == 1.0                                       # default unchanged
+    xG, zG = c.goal
+    assert float(default.distance(xG, zG)) == pytest.approx(0.5, abs=1e-3)   # gap at x_G is d_eps / 2
+    assert float(wide.distance(xG, zG)) == pytest.approx(5.0, abs=1e-3)
+    assert float(wide.distance(xG - 500, zG)) == pytest.approx(500.05, abs=0.01)  # far away: barely changed
+    fl = corner.flights()
+    assert len(fl) == 9 * 6 * 4
+    e = [f for f in fl if f.controller == "energy"]
+    assert {dict(f.controller_kwargs)["d_eps"] for f in e} == {1.0, 10.0}
+    assert len({f.path() for f in e}) == len(e)                       # both variants fly, none cached twice

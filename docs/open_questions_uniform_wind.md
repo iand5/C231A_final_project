@@ -183,8 +183,8 @@ t = 130.6 s). Yuki's off-trim start test was not repeated.
    forecast error E and WO dip below V_min (75 and 50 of 115 flights). This fits a too-small margin but was
    not tested. The 0.5 s breach tolerance matters too, see snippet B.
 4. **Relation to Yuki's still-air findings.** The end-of-window dive shows in every case (correlation only).
-   The pre-goal slow-down shows where the plane is near the goal altitude. The terminal-constraint and
-   corner-rounding options are not on `main`, so they were not tested.
+   The pre-goal slow-down shows where the plane is near the goal altitude. Yuki's terminal-constraint option is
+   not on `main` and was not tested; rounding the corner in d was tested afterwards (below).
 
 ## Follow-up: η_ref from the forecast (report Section 4.1, added 12/6)
 
@@ -203,6 +203,20 @@ settings; script `experiments/open_questions/eta_forecast.py`, table `tables/eta
   (2 of 5 at 0.45); a possible reason, not tested, is that the 17 m drift-up at 0.45 is a height reserve.
 - One value per flight only suits steady wind; Landon's trip optimum is the extension for a wind that changes
   along the route (both give 0.440 in sinking air).
+
+## Follow-up: rounding the corner in d (report Section 4.2, added 12/6)
+
+Once the window reaches past the goal, d is close to |z − z_G|, a V with its corner where the best plan ends, and
+IPOPT needs many more iterations (Yuki). New opt-in `EnergyMPC` option `d_eps` (default 1 m, unchanged) sets how
+far that corner is rounded. Flown with 1 m and 10 m side by side in all 9 cases, perfect forecast and "both" ×1
+(seeds 1-5), 108 energy-MPC flights; script `experiments/open_questions/corner.py`, table `tables/corner.tex`.
+
+- **Near the goal:** median iterations 64 → 17 (still air), 37-40 → 17-18 (headwind 6), 35-44 → 18 (headwind 3).
+  Worst near-goal solve over all flights 742 → 100 ms; near-goal solves over the 500 ms step 2 → 0. Before the
+  window reaches the goal both need 9 iterations. Rising air, tailwinds and sinking air: 13-18 iterations either way.
+- **Cost:** none measurable. 47 of 54 clean either way, no flight changes status; fair energy +0.9 J on average
+  (range −7 to +71 J); saving against WO moves by at most 0.18 points.
+- Side effect: at x = x_G the distance reads 5 m instead of 0.5 m. Making 10 m the default needs Ian's agreement.
 
 ## Appendix: snippets
 

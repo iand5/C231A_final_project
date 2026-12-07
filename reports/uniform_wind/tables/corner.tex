@@ -1,0 +1,32 @@
+\begin{tabular}{llrrrrrr}
+\toprule
+Case & Forecast & Iterations near goal & Worst solve near goal [ms] & Clean & Fair 10 m $-$ 1 m [J] & vs WO, 1 m & vs WO, 10 m \\
+\midrule
+still air & perfect & 64 / 17 & 742 / 52 & 1 / 1 of 1 & +0 & $-$0.17 & $-$0.17 \\
+ & both $\times$1 & 18 / 17 & 332 / 61 & 5 / 5 of 5 & $-$1 & +1.39 (5; 0/0) & +1.40 (5; 0/0) \\
+\midrule
+headwind 6 m/s & perfect & 37 / 18 & 231 / 86 & 1 / 1 of 1 & +11 & $-$1.40 & $-$1.48 \\
+ & both $\times$1 & 40 / 17 & 330 / 100 & 4 / 4 of 5 & +17 & +2.22 (4; 0/1) & +2.04 (4; 0/1) \\
+\midrule
+tailwind 8 m/s & perfect & 14 / 14 & 60 / 62 & 1 / 1 of 1 & $-$0 & +0.34 & +0.35 \\
+ & both $\times$1 & 18 / 17 & 67 / 69 & 0 / 0 of 5 & +1 & -- (0; 1/5) & -- (0; 1/5) \\
+\midrule
+rising 0.5 m/s & perfect & 17 / 17 & 59 / 57 & 1 / 1 of 1 & +0 & $-$10.29 & $-$10.30 \\
+ & both $\times$1 & 17 / 17 & 74 / 77 & 5 / 5 of 5 & +0 & $-$19.26$^{\dagger}$ (5; 0/0) & $-$19.27$^{\dagger}$ (5; 0/0) \\
+\midrule
+sinking 0.5 m/s & perfect & 18 / 18 & 66 / 64 & 1 / 1 of 1 & $-$3 & $-$0.62 & $-$0.59 \\
+ & both $\times$1 & 17 / 16 & 342 / 80 & 5 / 5 of 5 & $-$4 & $-$0.41 (5; 0/0) & $-$0.38 (5; 0/0) \\
+\midrule
+headwind 3 m/s & perfect & 44 / 18 & 267 / 61 & 1 / 1 of 1 & +1 & $-$0.76 & $-$0.77 \\
+ & both $\times$1 & 35 / 18 & 320 / 84 & 5 / 5 of 5 & $-$1 & +1.38 (5; 0/0) & +1.39 (5; 0/0) \\
+\midrule
+tailwind 4 m/s & perfect & 13 / 14 & 53 / 64 & 1 / 1 of 1 & +0 & +0.11 & +0.11 \\
+ & both $\times$1 & 18 / 18 & 102 / 73 & 4 / 4 of 5 & +0 & +0.98 (4; 0/1) & +0.99 (4; 0/1) \\
+\midrule
+rising 1 m/s & perfect & 17 / 16 & 72 / 58 & 1 / 1 of 1 & +0 & not meaningful (energy MPC +2519 J) & not meaningful (energy MPC +2520 J) \\
+ & both $\times$1 & 16 / 16 & 82 / 73 & 5 / 5 of 5 & +1 & not meaningful (energy MPC +1610 J) (3; 2/0) & not meaningful (energy MPC +1609 J) (3; 2/0) \\
+\midrule
+sinking 1 m/s & perfect & 16 / 16 & 66 / 67 & 1 / 1 of 1 & $-$5 & $-$0.90 & $-$0.87 \\
+ & both $\times$1 & 16 / 17 & 68 / 63 & 5 / 5 of 5 & $-$5 & $-$0.95 (5; 0/0) & $-$0.92 (5; 0/0) \\
+\bottomrule
+\end{tabular}

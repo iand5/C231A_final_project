@@ -23,7 +23,7 @@
 \title{Steady wind: what the energy MPC does in uniform horizontal and vertical wind, and why}
 \author{Eric Lee}
 \date{ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind\\[4pt]
-4 December 2026, Section 4.1 added 6 December. Code: branch \texttt{eric/uniform-wind-tests} (rebased on \texttt{main} f84e7e6). Flights at data commit 967cfc9; tables and PDFs at the final-review commit
+4 December 2026, Sections 4.1 and 4.2 added 6 December. Code: branch \texttt{eric/uniform-wind-tests} (rebased on \texttt{main} f84e7e6). Flights at data commit 967cfc9; tables and PDFs at the final-review commit
 that follows e001f67.}
 
 \newcommand{\ddagnote}[1]{\csname ddagnote-#1\endcsname}
@@ -74,6 +74,10 @@ more than a quarter of the clean pairs, the cell reads ``not meaningful'' and gi
   energy MPC beats \WO{} in 30 of 56 clean pairs (25 of 54 at 0.45), and the number of clean flights is unchanged
   (59 against 58 of 79). It does not fix the tailwind failures, and in the headwind at twice the default error it
   fails 4 of 5 flights against 2 of 5 at 0.45.
+\item \textbf{Follow-up (6 December): rounding the corner in $d$ removes the slow solves near the goal.} A new opt-in
+  option (\texttt{d\_eps} = 10 m instead of 1 m) cuts the median iterations near the goal from up to 64 to 17--18 and
+  the worst near-goal solve from 742 to 100 ms, with no flight changing between clean and failed and $+0.9$ J of fair
+  energy on average (Section~\ref{sec:corner}).
 \end{itemize}
 
 \FloatBarrier
@@ -412,7 +416,7 @@ off-trim start test was not repeated here.
     headwind 3 m/s and tailwind 4 m/s (7.1 s each), sinking 0.5 m/s (1.6 s). In the headwind 6 m/s and in rising
     air the plane is instead at the cone top and glides down with the motor off.
   \item \emph{The corner in $d$.} The energy MPC's worst solves are again near the goal in still air (1802 ms with
-    $N = 20$). We did not test the rounding option, because it is not on \texttt{main}.
+    $N = 20$). Rounding the corner was tested afterwards with a new \texttt{d\_eps} option: Section~\ref{sec:corner}.
   \end{itemize}
 \item \textbf{Tailwind margin.} The best speed in an 8 m/s tailwind is 0.3 m/s above the planning limit. Under
   forecast error both wind-aware controllers then dip below $\Vmin$ (75 and 50 of 115 flights). This is consistent with
@@ -462,6 +466,45 @@ than 5 points (outlier seeds). \protect\negrule{} \protect\ddagnote{eta_forecast
 \end{itemize}
 Small differences (under about half a point) rest on 1 or 5 flights per cell and should be read as noise.
 
+\subsection{Tested after the first version: rounding the corner in $d$}\label{sec:corner}
+\textbf{The problem.} The energy MPC's distance to the goal is $d = \sqrt{g^2 + (z - z_G)^2}$ with
+$g$ a smooth $\max(x_G - x, 0)$, rounded over about 1 m. Once the 10 s window reaches past the goal, $g \approx 0$ and
+$d \approx |z - z_G|$: a V in the plan's final altitude with its corner exactly where the best plan ends (Yuki's
+finding in still air). IPOPT then needs many more iterations: 9 per solve before that point, up to a median of 64 after
+it in still air.
+
+\textbf{The change.} A new \texttt{EnergyMPC} option \texttt{d\_eps} sets the rounding width; the default stays
+1 m, so nothing changes unless it is set. With \texttt{d\_eps} = 10 m the V gets a rounded bottom about 1 m wide.
+The side effect: at $x = x_G$ the distance reads $d_\epsilon/2 = 5$ m too far instead of 0.5 m.
+
+\textbf{Flights.} The nine steady-wind cases, perfect forecast and ``both'' $\times 1$ (seeds 1--5), with
+\texttt{d\_eps} = 1 m and 10 m flown side by side in the same worker pool (108 energy-MPC flights, 0 errors); the
+baselines are those of Q6. Script: \texttt{experiments/open\_questions/corner.py}. Solve times are wall-clock with
+12 flights running in parallel; iterations do not depend on the load.
+
+\begin{table}[htbp]\caption{Corner width $d_\epsilon$ = 1 m (today) / 10 m. ``Near goal'': from the first MPC step
+whose plan ends past $x_G$. Iterations: median over the flights of each flight's median; worst solve: largest over the
+flights. Clean: flights that reached the goal within limits. Fair 10 m $-$ 1 m: mean over the flights. Last two
+columns: saving against \WO{} as in Q6. $^\dagger$: mean and median differ by more than 5 points (outlier seeds).
+\protect\negrule{} \protect\ddagnote{corner}}\label{tab:corner}\tab{corner}\end{table}
+
+\textbf{What it does.}
+\begin{itemize}
+\item \emph{Solver work near the goal drops where the corner was the problem.} Median iterations: 64 $\to$ 17 in still
+  air with a perfect forecast, 37--40 $\to$ 17--18 in the headwind and 35--44 $\to$ 18 in the 3 m/s headwind.
+  Before the window reaches the goal both versions need 9. Over all 108 flights the worst near-goal solve goes from
+  742 ms to 100 ms, and the near-goal solves longer than the 500 ms control step from 2 to 0.
+\item \emph{Elsewhere the iterations do not change.} In rising air, the tailwinds and sinking air the plans already
+  need 13--18 iterations near the goal with both widths (in sinking air with forecast error the worst solve still
+  drops, 342 $\to$ 80 ms).
+\item \emph{No cost in flights or energy.} 47 of 54 flights are clean with either width, and no flight changes
+  between clean and failed (the failures are the tailwind dips below $\Vmin$). Fair energy changes by $+0.9$ J on
+  average (median $-0.1$ J, range $-7$ to $+71$ J, the largest in one headwind seed, about 0.5\%). The saving
+  against \WO{} moves by at most 0.18 points in any cell.
+\end{itemize}
+This is a one-line, opt-in change. It does not touch the larger issues ($\etaref$, the tailwind failures). Making
+10 m the default changes Ian's controller and needs his agreement.
+
 \FloatBarrier
 \section{Files and how to reproduce}
 \begin{itemize}
@@ -489,6 +532,7 @@ python -m experiments.open_questions.q6_forecast_error --workers 14 --fresh  # i
 python -m experiments.open_questions.q5_cost_metric
 python -m experiments.open_questions.why --workers 14
 python -m experiments.open_questions.eta_forecast --workers 14   # Section 4.1, after Q1 and Q6
+python -m experiments.open_questions.corner --workers 14         # Section 4.2
 python -m analysis.uniform_wind_figures      # figures, summary.csv, failures CSV
 python reports/uniform_wind/tables.py        # tables/*.tex
 cd reports/uniform_wind && pdflatex report.tex && pdflatex report.tex
