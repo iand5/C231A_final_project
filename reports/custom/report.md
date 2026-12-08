@@ -2,6 +2,15 @@
 
 Dillon Alcouffe. ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind. 6 December 2026. Code: branch `dillon/custom` (built on `main`, f84e7e6), pull request 5.
 
+## In short
+
+- **What η<sub>ref</sub> does.** The energy MPC plans only 10 s ahead. η<sub>ref</sub> is the exchange rate it uses to value the height and speed the plane has left at the end of each plan, in battery joules.
+- **One value per flight is right, even when the wind changes.** The best possible trip keeps the same value from start to finish, through a headwind turning into a tailwind and through rising air. Theory agrees: on an optimal trip a joule of stored energy is worth the same everywhere, unless a limit such as zero throttle is reached.
+- **Changing it with the local wind is worse.** Re-setting η<sub>ref</sub> at every re-plan from the wind where the plane is loses to one value per flight in 4 of 5 winds.
+- **The right value depends on the route.** It ranges from 0.451 to 0.493 over the five winds. The current fixed 0.45 is right for the plain front and costs up to 5.9% with rising air.
+- **How to set it.** With a forecast, compute it once per flight from the whole route. Without one, use 0.47: it is never more than 1.7 points behind the best fixed value in any of the five winds (0.45: up to 10.3), though it was tuned on these same winds.
+- **Two risks to fix or report.** With forecast errors, the energy MPC drops below V<sub>min</sub> in 33–37 of 50 flights; a speed margin of 0.8 m/s instead of 0.3 cuts that to 14, for about 1–2% of energy. And rising and sinking air forecast 150 m off costs every forecast user 4–30%.
+
 ## Summary
 
 - **Question.** The still-air, uniform-wind and rising/sinking-air studies all found that the energy MPC wins only when its exchange rate η<sub>ref</sub> (how many joules of stored height and speed one battery joule buys) is matched to the wind. In those cases the wind is one kind everywhere, so one matched value exists. This study flies five winds that *change along the route* (a headwind that turns into a tailwind, the same with rising air early or late, alternating rising and sinking air, and a lee wave), where no single local value fits the whole trip. Is there still one right η<sub>ref</sub>, and how should the controller set it?
