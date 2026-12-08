@@ -91,7 +91,7 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 
 ![Front plus early lift](figures/profile_front_lift.png)
 
-*Figure 2: Front + early lift, perfect forecast. E<sub>0.45</sub> (yellow) climbs to 169 m in the column and glides down for the rest of the trip; both per-re-plan versions follow the optimum's shape (dashed) more closely but stay above it after the column.*
+*Figure 2: Front + early lift, perfect forecast. E<sub>0.45</sub> (yellow) climbs to 169 m in the column and glides down for the rest of the trip; E<sub>flight</sub> (pink) holds η<sub>ref</sub> = 0.475 for the whole flight; it climbs to 144 m (the optimum: 135 m) and arrives 10.6 m high but at cruise speed, not 18.7 m/s. Both per-re-plan versions follow the optimum's shape (dashed) more closely but stay above it after the column.*
 
 The same profiles for the other four winds are in Appendix A (Figures A1–A4).
 
@@ -143,7 +143,7 @@ Each controller meets the same drifting errors (seeds 1–5): the forecast wind 
 
 ![Savings under forecast error](figures/forecast_errors.png)
 
-*Figure 4: Fair energy saved against WO at 1× the default error size, over clean pairs (dots: seeds; bars: mean).*
+*Figure 4: Fair energy saved against WO at 1× the default error size, over clean pairs (dots: seeds; bars: mean). No bar: no clean pair. E<sub>flight</sub> has clean pairs in only 11 of 25 (none in the two lift winds); where it has them it saves the most of the four (+5.8% front, +3.9% street, +4.3% wave).*
 
 At 1× error, with the 0.8 m/s margin all 25 flights are clean, and the energy MPC is ahead of WO in the three front winds (+3.3%, +4.3%, +2.5%) and level in the street and the wave (−1.5%, −0.1%). Against FO it is level or behind (+0.3 to −7.6%). Without the margin there are too few clean flights in the lift winds to compare (0 of 5 for every energy MPC with early lift). At 2× most controllers fail most flights in the front winds and the wave, WO included (front: WO 3/5, FO 4/5), and there are too few clean pairs to compare energy.
 
@@ -226,20 +226,20 @@ pip install markdown && python reports/custom/build_pdf.py
 
 ## Appendix A: Flight profiles for the other four winds
 
-Each figure has the same layout as Figure 2. From top to bottom: the wind at 100 m, altitude, airspeed, throttle and the η<sub>ref</sub> each controller used. The colours are also the same: measured-wind baseline (orange), E<sub>0.45</sub> (yellow), E<sub>replan</sub> (green), E<sub>replan,m</sub> (purple) and the trip optimum (dashed). All flights have a perfect forecast.
+Each figure has the same layout as Figure 2. From top to bottom: the wind at 100 m, altitude, airspeed, throttle and the η<sub>ref</sub> each controller used. The colours are also the same: measured-wind baseline (orange), E<sub>0.45</sub> (yellow), E<sub>flight</sub> (pink), E<sub>replan</sub> (green), E<sub>replan,m</sub> (purple) and the trip optimum (dashed). All flights have a perfect forecast. E<sub>flight</sub>'s η<sub>ref</sub> is a flat line: one value, the forecast route average, for the whole flight.
 
 ![Front](figures/profile_front.png)
 
-*Figure A1: Front. E<sub>0.45</sub> and the trip optimum both climb to about 119 m in the headwind and give the height back in the tailwind. The per-re-plan versions stay near 100 m and fly about 10 m low after the switch. Every energy MPC is within 1.2% of the optimum here.*
+*Figure A1: Front. E<sub>0.45</sub> and the trip optimum both climb to about 119 m in the headwind and give the height back in the tailwind. E<sub>flight</sub> (0.452) does the same, to 115 m, and arrives at the goal altitude. The per-re-plan versions stay near 100 m and fly about 10 m low after the switch. Every energy MPC is within 1.2% of the optimum here.*
 
 ![Front plus late lift](figures/profile_front_late.png)
 
-*Figure A2: Front + late lift. E<sub>0.45</sub> climbs to 118 m in the headwind and again to 128 m in the column at 1100 m (the optimum tops out at 105 m). It then glides down to the goal with the motor off and arrives at 15 m/s.*
+*Figure A2: Front + late lift. E<sub>0.45</sub> climbs to 118 m in the headwind and again to 128 m in the column at 1100 m (the optimum tops out at 105 m). It then glides down to the goal with the motor off and arrives at 15 m/s. E<sub>flight</sub>'s route average (0.481) is above the trip value (0.464): it dives to 67 m after the front (the optimum: 88 m) and arrives 10.5 m low.*
 
 ![Lift/sink street](figures/profile_street.png)
 
-*Figure A3: Lift/sink street. Every controller slows in the rising air and speeds up through the sinking air, as the optimum does. E<sub>0.45</sub> builds up height over the trip (154 m against the optimum's 126 m), turns the motor off after about 1330 m and arrives at 15 m/s.*
+*Figure A3: Lift/sink street. Every controller slows in the rising air and speeds up through the sinking air, as the optimum does. E<sub>0.45</sub> builds up height over the trip (154 m against the optimum's 126 m), turns the motor off after about 1330 m and arrives at 15 m/s. E<sub>flight</sub> (0.492, above the trip value 0.473) follows the optimum's shape but lower, down to 86 m, and arrives 9.9 m low.*
 
 ![Lee wave](figures/profile_wave.png)
 
-*Figure A4: Lee wave. The trip optimum dives to 69 m in the sinking air, while every controller stays above about 97 m. E<sub>0.45</sub> climbs to 146 m. The η<sub>ref</sub> matched to the local wind swings between 0.45 and 0.60 three times.*
+*Figure A4: Lee wave. The trip optimum dives to 69 m in the sinking air. E<sub>flight</sub> (0.504) is the only controller that also gives up height there, down to 75 m; the others stay above about 97 m. E<sub>0.45</sub> climbs to 146 m. The η<sub>ref</sub> matched to the local wind swings between 0.45 and 0.60 three times.*

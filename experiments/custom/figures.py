@@ -77,7 +77,7 @@ def headline(rows, fields):
     plt.close(fig)
 
 
-def profiles(fields, controllers=("WO", "E045", "Ereplan", "Ereplan_m")):
+def profiles(fields, controllers=("WO", "E045", "Eflight", "Ereplan", "Ereplan_m")):
     from flightlab.simulator import Log
     from experiments.custom.fields import field as make_field
     for f in fields:
@@ -179,24 +179,26 @@ def pair_savings(rows, energy, base):
 
 
 def errors_figure(rows, fields):
-    fig, ax = plt.subplots(figsize=(6.0, 3.2))
+    fig, ax = plt.subplots(figsize=(6.0, 3.6))
     axs = [ax]
     for ax, sc in zip(axs, (1.0,)):
-        for j, e in enumerate(("E045", "Ereplan", "Ereplan_m")):
+        es = ("E045", "Eflight", "Ereplan", "Ereplan_m")
+        for j, e in enumerate(es):
             sav, _ = pair_savings(rows, e, "WO")
             for i, f in enumerate(fields):
                 v = sav.get((f, sc), [])
-                x = i + (j - 1) * 0.27
+                x = i + (j - (len(es) - 1) / 2) * 0.2
                 ax.scatter(np.full(len(v), x), v, s=18, color=COLOR[e], alpha=0.6, lw=0)
                 if v:
-                    ax.plot([x - 0.12, x + 0.12], [np.mean(v)] * 2, color=COLOR[e], lw=2.5,
+                    ax.plot([x - 0.08, x + 0.08], [np.mean(v)] * 2, color=COLOR[e], lw=2.5,
                             label=LABEL[e] if i == 0 else None)
         ax.axhline(0, color=TEXT, lw=0.8)
         ax.set_xticks(range(len(fields)), [FIELD_LABEL[f] for f in fields], rotation=25, ha="right")
         ax.set_title(f"forecast error {sc:g}x default", fontsize=9, color=TEXT)
         ax.grid(axis="x", visible=False)
     axs[0].set_ylabel("fair energy saved vs\nmeasured-wind baseline [%]")
-    axs[0].legend(fontsize=7, frameon=False, loc="lower left")
+    # legend above the axes, so it covers no dots
+    axs[0].legend(fontsize=7, frameon=False, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.08))
     fig.tight_layout()
     fig.savefig(FIG / "forecast_errors.png", dpi=180)
     plt.close(fig)
