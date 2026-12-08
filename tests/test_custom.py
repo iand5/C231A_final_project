@@ -80,3 +80,17 @@ def test_speed_margin_variant_plans_slower_limit_and_restores_the_constant():
     for x in np.linspace(0.0, 150.0, 4):          # into the column: plans keep 0.8 m/s of margin
         mpc(0.0, np.array([x, 100.0, P.V_C, 0.0]))
         assert mpc.plan_S[2, 1:].min() >= P.V_MIN + 0.8 - 1e-3
+
+
+def test_sweep_flies_every_wind_at_each_fixed_value():
+    from experiments.custom.fields import NAMES
+    from experiments.custom.study import SWEEP, fixed_name, make_controller, specs
+    sw = specs(("sweep",))
+    assert len(sw) == len(NAMES) * len(SWEEP)
+    assert {s.controller for s in sw} == {fixed_name(v) for v in SWEEP}
+    c = case("street")
+    _, u0 = trim_state(P.V_C)
+    mpc = make_controller(fixed_name(0.47), c.forecast, c.goal, u0)
+    assert mpc.eta_ref == pytest.approx(0.47)
+    mpc(0.0, np.array([0.0, 100.0, P.V_C, 0.0]))
+    assert mpc.log()["eta_ref"][-1] == pytest.approx(0.47)

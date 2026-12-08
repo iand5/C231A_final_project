@@ -10,6 +10,7 @@ Dillon Alcouffe. ME C231A / EE C220B final project: energy-aware MPC for a small
 - **One value per flight works.** With the trip optimum's value (an oracle, since it needs the true wind) the energy MPC beats the measured-wind baseline in all five winds, by 1.5 to 4.4% of fair energy. The route average of the locally matched value, which needs only the forecast, gets +0.6 to +4.5%. The current 0.45 loses 5.9% (front with early lift) and 2.9% (lee wave).
 - **The forecast-wind baseline is the hardest opponent in up-and-down air**: +3.8% (street) and +4.5% (wave) against the measured-wind baseline, ahead of every energy MPC except the oracle in the street.
 - **With forecast errors the energy MPCs break the speed limit, not the energy budget.** They fly long stretches at the planning limit, 0.3 m/s above V<sub>min</sub>, and dip below V<sub>min</sub> for more than 0.5 s in 33 to 37 of 50 flights. A 0.8 m/s margin cuts this to 14 of 50, the same as the measured-wind baseline, for about 1–2% of energy.
+- **Without a forecast of the route's wind, use 0.47, not 0.45.** Fixed at 0.47, the energy MPC is never more than 1.7 points behind the best fixed value for any of the five winds (0.45: up to 10.3) and averages +2.4% against the measured-wind baseline, as much as the per-flight route average. The value was picked on these same five winds.
 - **A wind feature forecast in the wrong place is the main risk.** A front 150 m off costs nothing; a lift/sink street 150 m off costs every controller that uses the forecast 4 to 30% against the measured-wind baseline.
 
 ## 1 Setup
@@ -44,15 +45,16 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 
 **Locally matched η<sub>ref</sub>** (Eric's rule): for a wind (w<sub>x</sub>, w<sub>z</sub>), take the speed to fly V\* from the baselines' table, the throttle δ<sub>t</sub>\* that holds altitude there (clipped at 0 in strong lift: motor off), and the marginal efficiency η\* = ∂(T V)/∂P<sub>b</sub> at (V\*, δ<sub>t</sub>\*). It is tabulated once on the speed-to-fly grid and kept in 0.35–0.65. It reproduces Eric's values: 0.471 (headwind 6 m/s), 0.433 (tailwind 8), 0.495 (rising 0.5), 0.440 (sinking 0.5).
 
-**Flights.** 420 closed-loop flights and 5 trip optima:
+**Flights.** 445 closed-loop flights and 5 trip optima:
 
 | Group | What | Flights |
 |---|---|---|
 | perfect | 5 winds × 8 controllers, perfect forecast | 40 |
 | errors | 5 winds × 7 controllers (not the oracle) × 2 error sizes (1×, 2×) × 5 seeds; drifting scale and added errors ("both"), τ = 30 s | 350 |
 | shift | front, front + early lift, street; forecast features 150 m early or late; the 5 controllers that use the forecast | 30 |
+| sweep | 5 winds × energy MPC with η<sub>ref</sub> fixed at 0.46, 0.47, 0.48, 0.49, 0.50, perfect forecast | 25 |
 
-**Scoring.** Fair energy, priced at 0.45 for every flight (battery energy minus stored energy gained / 0.45). A flight *fails* if it misses the goal or breaks a limit for more than 0.5 s (the rule of the other studies; the goal cone counts beyond 1 m). All 420 flights reach the goal.
+**Scoring.** Fair energy, priced at 0.45 for every flight (battery energy minus stored energy gained / 0.45). A flight *fails* if it misses the goal or breaks a limit for more than 0.5 s (the rule of the other studies; the goal cone counts beyond 1 m). All 445 flights reach the goal.
 
 ## 2 Perfect forecast
 
@@ -151,35 +153,56 @@ The controller is given the same wind with the front, the columns or the wave sh
 
 A misplaced front is harmless: the speed change comes 150 m early or late and the trip is long. A column forecast *later* than it is costs 12–20%: the plane meets the real lift without preparing, then slows and climbs for lift that is not there. Forecast 150 m early, the column costs little, and the per-flight version even gains (+7.1%); one flight each, so this is not a trend. The street is the worst case: shifted 150 m it is close to half a wavelength out of phase, lift forecast over sink, and every controller that trusts the forecast loses 4–30% against one that ignores it. Landon found the same weakness for a single column (13% for 200 m in sinking air).
 
-## 6 The open questions, for winds that change along the route
+## 6 When the route's wind is not known: one fixed value for every wind
+
+Sections 2–3 set η<sub>ref</sub> per flight from a forecast of the whole route. Without one, the controller needs a single value for any wind. To see what that costs, each wind was flown with η<sub>ref</sub> fixed at 0.46, 0.47, 0.48, 0.49 and 0.50, perfect forecast otherwise (25 more flights, all clean); 0.45 is E045 from Section 2.
+
+| Wind | Trip value | 0.45 | 0.46 | 0.47 | 0.48 | 0.49 | 0.50 | Eoracle |
+|---|---|---|---|---|---|---|---|---|
+| front | 0.451 | **+1.5%** | +1.2% | −0.2% | −1.6% | −2.9% | −4.3% | +1.5% |
+| front + early lift | 0.482 | −5.9% | +0.9% | +4.1% | **+4.4%** | +3.8% | +2.7% | +4.4% |
+| front + late lift | 0.464 | +0.8% | **+2.1%** | +1.9% | +0.8% | −0.9% | −2.5% | +2.1% |
+| lift/sink street | 0.473 | +1.6% | +3.3% | **+4.1%** | **+4.1%** | +3.5% | +2.8% | +4.1% |
+| lee wave | 0.493 | −2.9% | +0.9% | +2.3% | **+2.8%** | +2.6% | +2.1% | +2.5% |
+| Worst, points behind the best value for that wind | | 10.3 | 3.5 | **1.7** | 3.1 | 4.5 | 5.8 | |
+
+*Table 5: Fair energy saved against WO with η<sub>ref</sub> fixed for every wind (bold: best fixed value in that wind).*
+
+- **0.47 is the best single value.** It is never more than 1.7 points behind the best fixed value for the wind, against 10.3 for the current 0.45, and averages +2.4% against WO across the five winds (0.45: −1.0%). Its worst wind is the plain front (−0.2%), where 0.45 is right.
+- **The trip value predicts the best fixed value** in four winds (0.451 → 0.45, 0.482 → 0.48, 0.464 → 0.46, 0.473 → 0.47–0.48). The exception is the wave (trip value 0.493, best 0.48), where the motor is off for part of the optimum and one value is not exact (Section 3).
+- **η<sub>ref</sub> also sets where the plane arrives in the goal cone.** Below the trip value it keeps too much height and arrives near the top edge (up to +11.6 m); above it, near the bottom edge (down to −11.2 m). The switch from high to low comes close to the trip value in every wind.
+- **On these five winds a well-chosen constant is as good on average as the per-flight route average** (Eflight averages +2.4% too), because the route average overshoots in the late lift and the street. But 0.47 was picked on the same five winds it is scored on, so it is a tuned value, not a tested rule.
+
+## 7 The open questions, for winds that change along the route
 
 | Question | Answer here |
 |---|---|
 | Does the λ update work? | Not tested separately (same update as `main`); mean λ 5.0–6.9 J/m across the winds. |
-| How sensitive is it to η<sub>ref</sub>? | Very. One value per trip is right; 0.45 costs up to 10 points with lift; a value updated from the local wind loses to one value per flight in 4 of 5 winds. |
+| How sensitive is it to η<sub>ref</sub>? | Very: in the front, about 1.4 points per 0.01 above 0.46 (Table 5). One value per trip is right; 0.45 costs up to 10 points with lift; a value updated from the local wind loses to one value per flight in 4 of 5 winds. |
 | Is a 10 s window long enough? | Not tested here (Landon: N = 20 is best for a column). The per-re-plan rule fails because it sees only the window. |
-| Does it reach the goal reliably? | Yes, 420 of 420. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
+| Does it reach the goal reliably? | Yes, 445 of 445. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
 | Does the cost match the metric? | Only when η<sub>ref</sub> is near the trip value; the metric prices stored energy at 0.45. |
 | How much forecast error can it handle? | In energy, at 1×: ahead of or level with WO, with the 0.8 m/s margin. In limits: not without the margin. In feature position: a lift/sink street 150 m off is worse than no forecast. |
 | Does it stay stable? | No oscillations seen. Worst solve 0.9–1.3 s against the 0.5 s step, near the goal (as in the still-air study); 3 solver failures in 50 Eflight error flights. |
 
-## 7 Suggestions for the team
+## 8 Suggestions for the team
 
-1. **Set η<sub>ref</sub> once per flight from the forecast**, not per re-plan. The route average is a simple first rule. A better one is the marginal efficiency of a quick trip optimum on the forecast before take-off (the oracle's rule applied to the forecast); this is not implemented.
+1. **Set η<sub>ref</sub> once per flight from the forecast**, not per re-plan. The route average is a simple first rule. A better one is the marginal efficiency of a quick trip optimum on the forecast before take-off (the oracle's rule applied to the forecast); this is not implemented. **Without a forecast, use 0.47 instead of 0.45** (Section 6).
 2. **Raise the energy MPC's speed margin** from 0.3 to about 0.8 m/s, or score the dips with the 2 s tolerance the uniform-wind study used. With 0.3 m/s the energy MPC is the controller most likely to break V<sub>min</sub> in every wind with lift.
 3. **Say in the report that the forecast baseline is strong in up-and-down air** and that a misplaced feature can make a forecast worse than none. Both are fair-comparison results the GSI asked for.
 
-## 8 Limitations
+## 9 Limitations
 
 - Fair energy is priced at 0.45 for every flight, whatever η<sub>ref</sub> the controller used, as in the other studies.
 - The costate argument is an energy-state approximation; it explains the flat optimum in Figure 3 but is not a proof.
 - Five seeds per error setting; horizon, λ and the terminal options of the still-air study are not tested on these winds.
 - The trip optimum has no actuator lag or forecast error and ends at cruise speed, so it is a lower bound, not a reachable target.
+- The fixed-value sweep is perfect forecast only, and 0.47 is chosen and scored on the same five winds; other winds (a uniform tailwind, sinking air) may want a lower value.
 
-## 9 Files and how to reproduce
+## 10 Files and how to reproduce
 
 - `docs/custom_wind.md`: the short findings note. `reports/custom/tables.md`: every table. `reports/custom/summary.csv`: every metric of every flight.
-- `experiments/custom/`: `fields.py` (winds), `eta.py` (matched η<sub>ref</sub>, `ScheduledEnergyMPC`), `optimum.py` (trip optimum), `study.py` (flights), `figures.py` (figures and tables). `tests/test_custom.py`: 13 checks.
+- `experiments/custom/`: `fields.py` (winds), `eta.py` (matched η<sub>ref</sub>, `ScheduledEnergyMPC`), `optimum.py` (trip optimum), `study.py` (flights), `figures.py` (figures and tables). `tests/test_custom.py`: 14 checks.
 
 ```
 pip install -e .

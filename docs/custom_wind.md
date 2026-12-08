@@ -1,7 +1,7 @@
 # Custom wind: winds that change along the route (findings)
 
 Dillon Alcouffe, 12/6. Branch `dillon/custom`, built on `main` (f84e7e6). No file in `flightlab/` was
-changed. Every number comes from `reports/custom/summary.csv` (420 closed-loop flights and 5 trip
+changed. Every number comes from `reports/custom/summary.csv` (445 closed-loop flights and 5 trip
 optima); the full tables are in [`reports/custom/tables.md`](../reports/custom/tables.md) and the full
 report, with the reasoning, is [`reports/custom/report.pdf`](../reports/custom/report.pdf).
 
@@ -35,7 +35,11 @@ be set?
    They spend 13-72 s at the planning speed limit (0.3 m/s above $`V_{\min}`$) and dip below $`V_{\min}`$ in 33
    to 37 of 50 flights. **Raising the margin to 0.8 m/s cuts that to 14 of 50, the same as the
    measured-wind baseline,** for about 1-2% of energy with a perfect forecast.
-6. **A feature forecast in the wrong place is the real risk.** A front 150 m off costs nothing (all
+6. **If the route's wind is not known, use 0.47, not 0.45.** With $`\eta_{\text{ref}}`$ fixed at 0.47 the energy MPC is
+   never more than 1.7 points behind the best fixed value in any of the five winds (0.45: up to 10.3)
+   and averages +2.4% against WO, as much as the per-flight route average. It is tuned on these five
+   winds.
+7. **A feature forecast in the wrong place is the real risk.** A front 150 m off costs nothing (all
    still +0.2 to +1.1%). A lift/sink street 150 m off costs every forecast user against WO, the
    forecast-wind baseline included (4-30%): an out-of-phase forecast is worse than none.
 
@@ -43,7 +47,7 @@ be set?
 
 - Set $`\eta_{\text{ref}}`$ once per flight from the forecast (Landon's and Eric's option), not per re-plan. A
   better rule than the route average would be the $`\eta_{\text{ref}}`$ of a quick trip optimum, but that is a solve
-  of a few seconds before take-off.
+  of a few seconds before take-off. With no forecast, use 0.47 instead of 0.45.
 - Raise the energy MPC's speed margin (`V_BACKOFF`) from 0.3 to about 0.8 m/s, or count the dips with
   Eric's 2 s tolerance; this is Eric's open "speed margin" question, now with numbers.
 
@@ -182,28 +186,50 @@ almost exactly out of phase (lift forecast over sink); every controller that tru
 5-30%. This matches Landon's finding (13% for a 200 m error in sinking air) and is the weakest point of
 any forecast-based controller here.
 
-## 4. The open questions, for winds that change along the route
+## 4. When the route's wind is not known: one fixed value
+
+Each wind flown with $`\eta_{\text{ref}}`$ fixed at 0.46 to 0.50 (perfect forecast otherwise; 25 more flights, all
+clean). Saving against WO; 0.45 is E045:
+
+| Wind | Trip value | 0.45 | 0.46 | 0.47 | 0.48 | 0.49 | 0.50 |
+|---|---|---|---|---|---|---|---|
+| front | 0.451 | **+1.5%** | +1.2% | -0.2% | -1.6% | -2.9% | -4.3% |
+| front + early lift | 0.482 | -5.9% | +0.9% | +4.1% | **+4.4%** | +3.8% | +2.7% |
+| front + late lift | 0.464 | +0.8% | **+2.1%** | +1.9% | +0.8% | -0.9% | -2.5% |
+| lift/sink street | 0.473 | +1.6% | +3.3% | **+4.1%** | **+4.1%** | +3.5% | +2.8% |
+| lee wave | 0.493 | -2.9% | +0.9% | +2.3% | **+2.8%** | +2.6% | +2.1% |
+| worst, points behind the best value | | 10.3 | 3.5 | **1.7** | 3.1 | 4.5 | 5.8 |
+
+- **0.47 is the best single value**: never more than 1.7 points behind the best fixed value, mean
+  +2.4% against WO (0.45: -1.0%, and Eflight's route average also +2.4%).
+- The trip value predicts the best fixed value in 4 of 5 winds; the wave (motor off for part of the
+  optimum) wants 0.48 rather than its 0.493.
+- Below the trip value the plane arrives high in the goal cone (up to +11.6 m), above it low (down to
+  -11.2 m).
+- 0.47 is tuned on the same five winds it is scored on, with a perfect forecast.
+
+## 5. The open questions, for winds that change along the route
 
 | Question | Answer here |
 |---|---|
 | Does the $`\lambda`$ update work? | Not tested separately (same update as `main`). Mean $`\lambda`$ 5.0-6.9 J/m across the winds. |
 | How sensitive is it to $`\eta_{\text{ref}}`$? | Very, as in every case. One value per trip is right (the optimum holds one); a value updated from the local wind is not. 0.45 costs up to 10 points in lift. |
 | Is a 10 s window long enough? | Not tested (Landon: $`N = 20`$ is best for a column). Per-re-plan $`\eta_{\text{ref}}`$ uses only the window, and loses to the per-flight value that sees the whole route. |
-| Does it reach the goal reliably? | Yes: 420 of 420 closed-loop flights. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
+| Does it reach the goal reliably? | Yes: 445 of 445 closed-loop flights. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
 | Does the cost match the metric? | Only when $`\eta_{\text{ref}}`$ is near the trip value (the metric prices stored energy at 0.45). |
 | How much forecast error can it handle? | Energy: at 1x, with the 0.8 m/s margin, ahead of WO or level. Limits: not without a larger speed margin. Feature position: 150 m off in a street is worse than no forecast. |
 | Does it stay stable? | No oscillation seen in the profiles. Worst solve 0.9-1.3 s against the 0.5 s step (6-12 flights per energy MPC, near the goal, as in Yuki's report); 3 solver failures in 50 Eflight flights. |
 
-## 5. Not done
+## 6. Not done
 
 - Per-flight $`\eta_{\text{ref}}`$ from a quick trip optimum (instead of the route average) is not implemented.
 - Horizon, $`\lambda`$ and Yuki's terminal options are not tested on these winds.
 - Fair energy is priced at 0.45 for every flight, as in the other studies.
 
-## 6. How to rerun
+## 7. How to rerun
 
     pip install -e .
-    python -m pytest tests/test_custom.py                 # 13 checks, a few seconds
+    python -m pytest tests/test_custom.py                 # 14 checks, a few seconds
     python -m experiments.custom.study --workers 16       # 425 flights and optima, about 10 min
     python -m experiments.custom.figures                  # figures and tables.md
 

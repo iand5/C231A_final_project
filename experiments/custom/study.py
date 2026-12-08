@@ -11,6 +11,8 @@ Groups:
     errors    every field, error kind "both" at 1x and 2x the default size, seeds 1-5
     shift     front, front_lift, street with the forecast features 150 m early or late
               (forecast users only: the zero-wind and measured-wind baselines ignore the forecast)
+    sweep     every field, perfect forecast, energy MPC with eta_ref fixed at 0.46 ... 0.50
+              (with E045 from the perfect group: what one value costs when the route's wind is unknown)
 
 Controllers (short names used in the tables):
     ZW       Baseline_zero_wind_optimized      still-air best speed, holds altitude
@@ -45,6 +47,8 @@ CONE_TOL = 1.0            # [m] the goal cone is a soft limit; the lagged plane 
 SEEDS = (1, 2, 3, 4, 5)
 SHIFTS = (-150.0, 150.0)
 SHIFT_FIELDS = ("front", "front_lift", "street")
+SWEEP = (0.46, 0.47, 0.48, 0.49, 0.50)
+GROUPS = ("perfect", "errors", "shift", "sweep")
 
 CONTROLLERS = {
     "ZW": ("Baseline_zero_wind_optimized", {}),
@@ -80,7 +84,7 @@ class Spec:
         return RUNS / f"{self.key}.npz"
 
 
-def specs(groups=("perfect", "errors", "shift")):
+def specs(groups=GROUPS):
     from experiments.custom.fields import NAMES
     out = []
     for g in groups:
@@ -91,7 +95,14 @@ def specs(groups=("perfect", "errors", "shift")):
                 out += [Spec(g, f, c, s, sc) for sc in (1.0, 2.0) for s in SEEDS for c in ALL]
             elif g == "shift" and f in SHIFT_FIELDS:
                 out += [Spec(g, f, c, shift=sh) for sh in SHIFTS for c in FORECAST_USERS]
+            elif g == "sweep":
+                out += [Spec(g, f, fixed_name(v)) for v in SWEEP]
     return out
+
+
+def fixed_name(eta):
+    """Controller name of the energy MPC with eta_ref fixed at eta, e.g. Efix0.47."""
+    return f"Efix{eta:.2f}"
 
 
 def optimum_eta(field_name):
@@ -109,6 +120,8 @@ def make_controller(name, belief, goal, u0, field_name=None):
     import flightlab.mpc.common as common
     if name == ORACLE:
         return ScheduledEnergyMPC(belief, goal, u0, schedule="fixed", eta_ref=optimum_eta(field_name))
+    if name.startswith("Efix"):
+        return ScheduledEnergyMPC(belief, goal, u0, schedule="fixed", eta_ref=float(name[4:]))
     cls_name, kw = CONTROLLERS[name]
     kw = dict(kw)
     backoff = kw.pop("v_backoff", None)
@@ -246,7 +259,7 @@ def write_csv(rows, path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--groups", nargs="+", default=["perfect", "errors", "shift"])
+    ap.add_argument("--groups", nargs="+", default=list(GROUPS), choices=GROUPS)
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--fresh", action="store_true", help="fly again even if cached")
     a = ap.parse_args(argv)
