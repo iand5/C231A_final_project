@@ -43,12 +43,14 @@ Dillon Alcouffe. ME C231A / EE C220B final project: energy-aware MPC for a small
 | ZW | still-air best speed, holds altitude (`Baseline_zero_wind_optimized`) |
 | WO | best speed for the wind measured over the last 5 s, holds altitude (`Baseline_wind_optimized`); the main opponent |
 | FO | best speed for the *forecast* wind along the plan, holds altitude (`Baseline_forecast_wind_optimized`) |
-| E045 | energy MPC as on `main`, η<sub>ref</sub> = 0.45 |
-| Eflight | energy MPC, one η<sub>ref</sub> per flight: the locally matched value averaged along the forecast route at 100 m |
-| Ereplan | energy MPC, η<sub>ref</sub> recomputed before every solve: the locally matched value averaged over the points of the last plan (the window about to be flown) |
-| Ereplan_m | Ereplan, planning with V ≥ V<sub>min</sub> + 0.8 m/s instead of + 0.3 |
-| Eoracle | energy MPC with η<sub>ref</sub> = the trip optimum's median marginal efficiency (needs the true wind in advance: an upper bound, perfect forecast only) |
+| E<sub>0.45</sub> | energy MPC as on `main`, η<sub>ref</sub> = 0.45 |
+| E<sub>flight</sub> | energy MPC, one η<sub>ref</sub> per flight: the locally matched value averaged along the forecast route at 100 m |
+| E<sub>replan</sub> | energy MPC, η<sub>ref</sub> recomputed before every solve: the locally matched value averaged over the points of the last plan (the window about to be flown) |
+| E<sub>replan,m</sub> | E<sub>replan</sub> with a larger speed margin (m): planning with V ≥ V<sub>min</sub> + 0.8 m/s instead of + 0.3 |
+| E<sub>oracle</sub> | energy MPC with η<sub>ref</sub> = the trip optimum's median marginal efficiency (needs the true wind in advance: an upper bound, perfect forecast only) |
 | optimum | Landon's trip optimum, adapted to any wind field: one open-loop problem over the whole trip, wind known, no lag, ending level at cruise speed 20 m before the goal |
+
+E stands for energy MPC. In the code and in `summary.csv` the same controllers are written E045, Eflight, Ereplan, Ereplan_m and Eoracle.
 
 The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments/custom/eta.py`): `EnergyMPC` with η<sub>ref</sub> turned from a constant into a solver parameter. With a fixed value it returns the same input as `EnergyMPC` (tested). The margin variant changes the planning margin only while its controller is built (tested). Nothing in `flightlab/` is edited.
 
@@ -67,7 +69,7 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 
 ## 2 Perfect forecast
 
-| Wind | Optimum [J] | ZW | WO [J] | FO | E045 | Eflight | Ereplan | Ereplan_m | Eoracle |
+| Wind | Optimum [J] | ZW | WO [J] | FO | E<sub>0.45</sub> | E<sub>flight</sub> | E<sub>replan</sub> | E<sub>replan,m</sub> | E<sub>oracle</sub> |
 |---|---|---|---|---|---|---|---|---|---|
 | front | 9643 | −2.6% | 9837 | +0.2% | +1.5% | +1.5% | +1.0% | +0.8% | +1.5% |
 | front + early lift | 5335 | −9.8% | 5902 | +0.4% | −5.9% | **+4.5%** | +2.2% | −0.7% | +4.4% |
@@ -82,14 +84,14 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 *Figure 1: Fair energy above the trip optimum, perfect forecast.*
 
 - **The front alone needs nothing.** The headwind half wants 0.467, the tailwind half 0.437; they average to 0.452 and the trip optimum holds 0.451, so the current 0.45 is already right and every energy MPC is 0.8–1.5% ahead of WO and within 1.2% of the optimum.
-- **Rising air is where 0.45 fails.** With the column early in the route, E045 climbs to 169 m in it (the optimum tops out at 135 m) and spends the rest of the trip gliding down the goal cone with the motor off, arriving 11.4 m high and fast, the same failure Landon found in his column. Every matched option avoids it.
-- **Per-flight versus per-re-plan.** Eflight beats Ereplan in four winds; the exception is the late column, where the route average (0.481) overshoots the trip value (0.464) and Ereplan's lower value in the long tailwind happens to be closer (Figure 3).
+- **Rising air is where 0.45 fails.** With the column early in the route, E<sub>0.45</sub> climbs to 169 m in it (the optimum tops out at 135 m) and spends the rest of the trip gliding down the goal cone with the motor off, arriving 11.4 m high and fast, the same failure Landon found in his column. Every matched option avoids it.
+- **Per-flight versus per-re-plan.** E<sub>flight</sub> beats E<sub>replan</sub> in four winds; the exception is the late column, where the route average (0.481) overshoots the trip value (0.464) and E<sub>replan</sub>'s lower value in the long tailwind happens to be closer (Figure 3).
 - **The oracle bounds what a better per-flight rule could give**: it is the best energy MPC, or within 0.1 point of it, in all five winds, and gains most where the route average is furthest off (late lift: +2.1% against +0.6%).
 - **Up-and-down air favours the forecast baseline.** In the street and the wave, FO holds altitude and slows over lift and speeds through sink; it ends 6.5% (street) and 6.7% (wave) above the optimum, against 6.1% and 8.9% for the oracle energy MPC, so in the wave it is the best controller flown.
 
 ![Front plus early lift](figures/profile_front_lift.png)
 
-*Figure 2: Front + early lift, perfect forecast. E045 (yellow) climbs to 169 m in the column and glides down for the rest of the trip; both per-re-plan versions follow the optimum's shape (dashed) more closely but stay above it after the column.*
+*Figure 2: Front + early lift, perfect forecast. E<sub>0.45</sub> (yellow) climbs to 169 m in the column and glides down for the rest of the trip; both per-re-plan versions follow the optimum's shape (dashed) more closely but stay above it after the column.*
 
 The same profiles for the other four winds are in Appendix A (Figures A1–A4).
 
@@ -109,7 +111,7 @@ Figure 3 shows that the trip optimum behaves this way. In the three front winds 
 
 *Figure 3: The locally matched η<sub>ref</sub> (gray), the trip optimum's marginal efficiency where the motor is on (black), and the values the controllers used.*
 
-| Wind | Trip optimum: median (IQR) | Eflight: route average | Eoracle saving vs WO | Eflight saving vs WO |
+| Wind | Trip optimum: median (IQR) | E<sub>flight</sub>: route average | E<sub>oracle</sub> saving vs WO | E<sub>flight</sub> saving vs WO |
 |---|---|---|---|---|
 | front | 0.451 (0.450–0.451) | 0.452 | +1.5% | +1.5% |
 | front + early lift | 0.482 (0.482–0.484) | 0.474 | +4.4% | +4.5% |
@@ -117,7 +119,7 @@ Figure 3 shows that the trip optimum behaves this way. In the three front winds 
 | lift/sink street | 0.473 (0.463–0.480) | 0.491 | +4.1% | +3.4% |
 | lee wave | 0.493 (0.451–0.527) | 0.504 | +2.5% | +1.8% |
 
-*Table 2: The trip value and the route average. Where they are close, Eflight matches the oracle; where the average is 0.017–0.018 too high (late lift, street), it gives up 0.7–1.5 points.*
+*Table 2: The trip value and the route average. Where they are close, E<sub>flight</sub> matches the oracle; where the average is 0.017–0.018 too high (late lift, street), it gives up 0.7–1.5 points.*
 
 The per-re-plan rule does the opposite of the optimum. Entering a column its value rises to 0.60, so height becomes cheap and it climbs; a window after the column its value is back to 0.44–0.47, height is now worth less, and it sells the height at the lower price. Buying high and selling low costs energy, and it also ends the flight 7–9 m off the goal altitude in four winds. The rule only looks one window (10 s, about 125 m) ahead, while the price of stored energy depends on the whole route.
 
@@ -130,10 +132,10 @@ Each controller meets the same drifting errors (seeds 1–5): the forecast wind 
 | ZW | 1 / 50 | 0 | 0 | 11.05 | 0 |
 | WO | 14 / 50 | 11 | 8 | 9.77 | 11 |
 | FO | 19 / 50 | 17 | 9 | 9.74 | 13 |
-| E045 | 36 / 50 | 25 | 18 | 9.57 | 23 |
-| Eflight | 37 / 50 | 27 | 19 | 9.56 | 30 |
-| Ereplan | 33 / 50 | 24 | 19 | 9.54 | 24 |
-| **Ereplan_m** | **14 / 50** | **7** | **7** | **10.03** | **1** |
+| E<sub>0.45</sub> | 36 / 50 | 25 | 18 | 9.57 | 23 |
+| E<sub>flight</sub> | 37 / 50 | 27 | 19 | 9.56 | 30 |
+| E<sub>replan</sub> | 33 / 50 | 24 | 19 | 9.54 | 24 |
+| **E<sub>replan,m</sub>** | **14 / 50** | **7** | **7** | **10.03** | **1** |
 
 *Table 3: Failed forecast-error flights (all winds, 1× and 2×) by how long a limit is broken. V<sub>min</sub> = 10.6 m/s.*
 
@@ -149,7 +151,7 @@ At 1× error, with the 0.8 m/s margin all 25 flights are clean, and the energy M
 
 The controller is given the same wind with the front, the columns or the wave shifted 150 m along the route; the plane flies the true wind. WO uses no forecast, so its perfect-forecast flight is the reference.
 
-| Wind | Shift | FO | E045 | Eflight | Ereplan | Ereplan_m |
+| Wind | Shift | FO | E<sub>0.45</sub> | E<sub>flight</sub> | E<sub>replan</sub> | E<sub>replan,m</sub> |
 |---|---|---|---|---|---|---|
 | front | −150 m | +0.5% | +1.1% | +1.1% | +0.6% | +0.7% |
 | front | +150 m | −0.9% | +0.7% | +0.7% | +0.3% | +0.2% |
@@ -164,9 +166,9 @@ A misplaced front is harmless: the speed change comes 150 m early or late and th
 
 ## 6 When the route's wind is not known: one fixed value for every wind
 
-Sections 2–3 set η<sub>ref</sub> per flight from a forecast of the whole route. Without one, the controller needs a single value for any wind. To see what that costs, each wind was flown with η<sub>ref</sub> fixed at 0.46, 0.47, 0.48, 0.49 and 0.50, perfect forecast otherwise (25 more flights, all clean); 0.45 is E045 from Section 2.
+Sections 2–3 set η<sub>ref</sub> per flight from a forecast of the whole route. Without one, the controller needs a single value for any wind. To see what that costs, each wind was flown with η<sub>ref</sub> fixed at 0.46, 0.47, 0.48, 0.49 and 0.50, perfect forecast otherwise (25 more flights, all clean); 0.45 is E<sub>0.45</sub> from Section 2.
 
-| Wind | Trip value | 0.45 | 0.46 | 0.47 | 0.48 | 0.49 | 0.50 | Eoracle |
+| Wind | Trip value | 0.45 | 0.46 | 0.47 | 0.48 | 0.49 | 0.50 | E<sub>oracle</sub> |
 |---|---|---|---|---|---|---|---|---|
 | front | 0.451 | **+1.5%** | +1.2% | −0.2% | −1.6% | −2.9% | −4.3% | +1.5% |
 | front + early lift | 0.482 | −5.9% | +0.9% | +4.1% | **+4.4%** | +3.8% | +2.7% | +4.4% |
@@ -180,7 +182,7 @@ Sections 2–3 set η<sub>ref</sub> per flight from a forecast of the whole rout
 - **0.47 is the best single value.** It is never more than 1.7 points behind the best fixed value for the wind, against 10.3 for the current 0.45, and averages +2.4% against WO across the five winds (0.45: −1.0%). Its worst wind is the plain front (−0.2%), where 0.45 is right.
 - **The trip value predicts the best fixed value** in four winds (0.451 → 0.45, 0.482 → 0.48, 0.464 → 0.46, 0.473 → 0.47–0.48). The exception is the wave (trip value 0.493, best 0.48), where the motor is off for part of the optimum and one value is not exact (Section 3).
 - **η<sub>ref</sub> also sets where the plane arrives in the goal cone.** Below the trip value it keeps too much height and arrives near the top edge (up to +11.6 m); above it, near the bottom edge (down to −11.2 m). The switch from high to low comes close to the trip value in every wind.
-- **On these five winds a well-chosen constant is as good on average as the per-flight route average** (Eflight averages +2.4% too), because the route average overshoots in the late lift and the street. But 0.47 was picked on the same five winds it is scored on, so it is a tuned value, not a tested rule.
+- **On these five winds a well-chosen constant is as good on average as the per-flight route average** (E<sub>flight</sub> averages +2.4% too), because the route average overshoots in the late lift and the street. But 0.47 was picked on the same five winds it is scored on, so it is a tuned value, not a tested rule.
 
 ## 7 The open questions, for winds that change along the route
 
@@ -189,10 +191,10 @@ Sections 2–3 set η<sub>ref</sub> per flight from a forecast of the whole rout
 | Does the λ update work? | Not tested separately (same update as `main`); mean λ 5.0–6.9 J/m across the winds. |
 | How sensitive is it to η<sub>ref</sub>? | Very: in the front, about 1.4 points per 0.01 above 0.46 (Table 5). One value per trip is right; 0.45 costs up to 10 points with lift; a value updated from the local wind loses to one value per flight in 4 of 5 winds. |
 | Is a 10 s window long enough? | Not tested here (Landon: N = 20 is best for a column). The per-re-plan rule fails because it sees only the window. |
-| Does it reach the goal reliably? | Yes, 445 of 445. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
+| Does it reach the goal reliably? | Yes, 445 of 445. E<sub>0.45</sub> arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
 | Does the cost match the metric? | Only when η<sub>ref</sub> is near the trip value; the metric prices stored energy at 0.45. |
 | How much forecast error can it handle? | In energy, at 1×: ahead of or level with WO, with the 0.8 m/s margin. In limits: not without the margin. In feature position: a lift/sink street 150 m off is worse than no forecast. |
-| Does it stay stable? | No oscillations seen. Worst solve 0.9–1.3 s against the 0.5 s step, near the goal (as in the still-air study); 3 solver failures in 50 Eflight error flights. |
+| Does it stay stable? | No oscillations seen. Worst solve 0.9–1.3 s against the 0.5 s step, near the goal (as in the still-air study); 3 solver failures in 50 E<sub>flight</sub> error flights. |
 
 ## 8 Suggestions for the team
 
@@ -224,20 +226,20 @@ pip install markdown && python reports/custom/build_pdf.py
 
 ## Appendix A: Flight profiles for the other four winds
 
-Each figure has the same layout as Figure 2. From top to bottom: the wind at 100 m, altitude, airspeed, throttle and the η<sub>ref</sub> each controller used. The colours are also the same: measured-wind baseline (orange), E045 (yellow), Ereplan (green), Ereplan_m (purple) and the trip optimum (dashed). All flights have a perfect forecast.
+Each figure has the same layout as Figure 2. From top to bottom: the wind at 100 m, altitude, airspeed, throttle and the η<sub>ref</sub> each controller used. The colours are also the same: measured-wind baseline (orange), E<sub>0.45</sub> (yellow), E<sub>replan</sub> (green), E<sub>replan,m</sub> (purple) and the trip optimum (dashed). All flights have a perfect forecast.
 
 ![Front](figures/profile_front.png)
 
-*Figure A1: Front. E045 and the trip optimum both climb to about 119 m in the headwind and give the height back in the tailwind. The per-re-plan versions stay near 100 m and fly about 10 m low after the switch. Every energy MPC is within 1.2% of the optimum here.*
+*Figure A1: Front. E<sub>0.45</sub> and the trip optimum both climb to about 119 m in the headwind and give the height back in the tailwind. The per-re-plan versions stay near 100 m and fly about 10 m low after the switch. Every energy MPC is within 1.2% of the optimum here.*
 
 ![Front plus late lift](figures/profile_front_late.png)
 
-*Figure A2: Front + late lift. E045 climbs to 118 m in the headwind and again to 128 m in the column at 1100 m (the optimum tops out at 105 m). It then glides down to the goal with the motor off and arrives at 15 m/s.*
+*Figure A2: Front + late lift. E<sub>0.45</sub> climbs to 118 m in the headwind and again to 128 m in the column at 1100 m (the optimum tops out at 105 m). It then glides down to the goal with the motor off and arrives at 15 m/s.*
 
 ![Lift/sink street](figures/profile_street.png)
 
-*Figure A3: Lift/sink street. Every controller slows in the rising air and speeds up through the sinking air, as the optimum does. E045 builds up height over the trip (154 m against the optimum's 126 m), turns the motor off after about 1330 m and arrives at 15 m/s.*
+*Figure A3: Lift/sink street. Every controller slows in the rising air and speeds up through the sinking air, as the optimum does. E<sub>0.45</sub> builds up height over the trip (154 m against the optimum's 126 m), turns the motor off after about 1330 m and arrives at 15 m/s.*
 
 ![Lee wave](figures/profile_wave.png)
 
-*Figure A4: Lee wave. The trip optimum dives to 69 m in the sinking air, while every controller stays above about 97 m. E045 climbs to 146 m. The η<sub>ref</sub> matched to the local wind swings between 0.45 and 0.60 three times.*
+*Figure A4: Lee wave. The trip optimum dives to 69 m in the sinking air, while every controller stays above about 97 m. E<sub>0.45</sub> climbs to 146 m. The η<sub>ref</sub> matched to the local wind swings between 0.45 and 0.60 three times.*
