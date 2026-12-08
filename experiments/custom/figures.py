@@ -88,7 +88,6 @@ def profiles(fields, controllers=("WO", "E045", "Ereplan", "Ereplan_m")):
         axs[0].plot(xs, w[:, 0], color=TEXT, lw=1.5, label="horizontal (+ tail)")
         axs[0].plot(xs, w[:, 1], color=TEXT, lw=1.5, ls="--", label="vertical (+ up)")
         axs[0].set_ylabel("wind at 100 m\n[m/s]")
-        axs[0].legend(fontsize=7, frameon=False, ncol=2)
         for c in controllers:
             p = Spec("perfect", f, c).path
             if not p.exists():
@@ -114,9 +113,15 @@ def profiles(fields, controllers=("WO", "E045", "Ereplan", "Ereplan_m")):
         axs[3].set_ylabel("throttle [-]")
         axs[4].set_ylabel("eta_ref used [-]")
         axs[4].set_xlabel("distance along route [m]")
-        axs[1].legend(fontsize=7, frameon=False, ncol=2)
+        # one legend band under the title, outside the panels, so no data is covered
+        handles, labels = [], []
+        for ax in axs[:2]:
+            h, l = ax.get_legend_handles_labels()
+            handles, labels = handles + h, labels + l
+        fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.955), ncol=3,
+                   fontsize=7, frameon=False)
         fig.suptitle(f"Custom wind: {FIELD_LABEL[f]} (perfect forecast)", fontsize=10, color=TEXT)
-        fig.tight_layout()
+        fig.tight_layout(rect=(0, 0, 1, 0.905))
         fig.savefig(FIG / f"profile_{f}.png", dpi=160)
         plt.close(fig)
 
