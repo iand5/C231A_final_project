@@ -77,14 +77,17 @@ sinking 0.5; `tests/test_custom.py`).
 | ZW | `Baseline_zero_wind_optimized` (still-air best speed) |
 | WO | `Baseline_wind_optimized` (best speed for the wind measured over the last 5 s); the main opponent |
 | FO | `Baseline_forecast_wind_optimized` (best speed for the forecast wind along the plan) |
-| E045 | energy MPC on `main`, $`\eta_{\text{ref}}`$ = 0.45 |
-| Eflight | energy MPC, one $`\eta_{\text{ref}}`$ per flight: the matched value averaged along the forecast route |
-| Ereplan | energy MPC, $`\eta_{\text{ref}}`$ recomputed before every solve: the matched value averaged over the last plan's points |
-| Ereplan_m | Ereplan with a 0.8 m/s planning speed margin instead of 0.3 |
-| Eoracle | energy MPC with the trip optimum's $`\eta_{\text{ref}}`$ (needs the true wind: an upper bound, perfect forecast only) |
+| $`E_{0.45}`$ | energy MPC on `main`, $`\eta_{\text{ref}}`$ = 0.45 |
+| $`E_{\text{flight}}`$ | energy MPC, one $`\eta_{\text{ref}}`$ per flight: the matched value averaged along the forecast route |
+| $`E_{\text{replan}}`$ | energy MPC, $`\eta_{\text{ref}}`$ recomputed before every solve: the matched value averaged over the last plan's points |
+| $`E_{\text{replan,m}}`$ | $`E_{\text{replan}}`$ with a larger speed margin (m): 0.8 m/s planning margin instead of 0.3 |
+| $`E_{\text{oracle}}`$ | energy MPC with the trip optimum's $`\eta_{\text{ref}}`$ (needs the true wind: an upper bound, perfect forecast only) |
 | optimum | Landon's trip optimum, adapted to any wind field: least battery energy for the trip, wind known, no lag |
 
-Eflight, Ereplan and Eoracle are `ScheduledEnergyMPC` in [`experiments/custom/eta.py`](../experiments/custom/eta.py):
+E stands for energy MPC. In the code and in `summary.csv` the names are written E045, Eflight,
+Ereplan, Ereplan_m and Eoracle.
+
+$`E_{\text{flight}}`$, $`E_{\text{replan}}`$ and $`E_{\text{oracle}}`$ are `ScheduledEnergyMPC` in [`experiments/custom/eta.py`](../experiments/custom/eta.py):
 `EnergyMPC` with $`\eta_{\text{ref}}`$ turned into a solver parameter. With a fixed value it gives the same input as
 `EnergyMPC` (tested).
 
@@ -101,7 +104,7 @@ left at the end of the window, and $`\lambda`$ prices the distance $`d_N`$ still
 
 Fair energy saved against WO (fair energy priced at 0.45 for every flight):
 
-| Wind | FO | E045 | Eflight | Ereplan | Ereplan_m | Eoracle |
+| Wind | FO | $`E_{0.45}`$ | $`E_{\text{flight}}`$ | $`E_{\text{replan}}`$ | $`E_{\text{replan,m}}`$ | $`E_{\text{oracle}}`$ |
 |---|---|---|---|---|---|---|
 | front | +0.2% | +1.5% | +1.5% | +1.0% | +0.8% | +1.5% |
 | front + early lift | +0.4% | **-5.9%** | +4.5% | +2.2% | -0.7% | +4.4% |
@@ -111,7 +114,7 @@ Fair energy saved against WO (fair energy priced at 0.45 for every flight):
 
 - **The front alone needs nothing.** Its route average is 0.452 and its trip value 0.451, so 0.45 is
   already right: the headwind wants more than 0.45 and the tailwind less, and they cancel.
-- **Lift is where 0.45 fails.** In the early-lift case E045 climbs to 169 m in the column (the optimum
+- **Lift is where 0.45 fails.** In the early-lift case $`E_{0.45}`$ climbs to 169 m in the column (the optimum
   tops out at 135 m) and spends the rest of the trip coming down the goal cone with the motor off, as
   Landon saw in his column. Any of the matched options avoids that.
 - **Why per re-plan loses to per flight.** In a column the local value jumps to 0.60 (height is cheap
@@ -120,7 +123,7 @@ Fair energy saved against WO (fair energy priced at 0.45 for every flight):
   off the goal altitude in four winds. The trip optimum instead holds one price for the whole trip (see
   the next table), so it never sells what it just bought.
 
-| Wind | Trip optimum: marginal efficiency (median, IQR) | Eflight value (route average) |
+| Wind | Trip optimum: marginal efficiency (median, IQR) | $`E_{\text{flight}}`$ value (route average) |
 |---|---|---|
 | front | 0.451 (0.450-0.451) | 0.452 |
 | front + early lift | 0.482 (0.482-0.484) | 0.474 |
@@ -146,10 +149,10 @@ limit is broken for more than 0.5 s (Landon's and Eric's rule).
 | ZW | 1 / 50 | 0 | 11.05 | 0 |
 | WO | 14 / 50 | 8 | 9.77 | 11 |
 | FO | 19 / 50 | 9 | 9.74 | 13 |
-| E045 | 36 / 50 | 18 | 9.57 | 23 |
-| Eflight | 37 / 50 | 19 | 9.56 | 30 |
-| Ereplan | 33 / 50 | 19 | 9.54 | 24 |
-| **Ereplan_m** | **14 / 50** | **7** | **10.03** | **1** |
+| $`E_{0.45}`$ | 36 / 50 | 18 | 9.57 | 23 |
+| $`E_{\text{flight}}`$ | 37 / 50 | 19 | 9.56 | 30 |
+| $`E_{\text{replan}}`$ | 33 / 50 | 19 | 9.54 | 24 |
+| **$`E_{\text{replan,m}}`$** | **14 / 50** | **7** | **10.03** | **1** |
 
 149 of the 154 failed flights (all controllers, 1x and 2x) spend more than 0.5 s below 10.6 m/s; the
 other 5 break the goal cone or the flight-path-angle limit. The energy MPCs fly at the planning limit (10.9 m/s) wherever the air is rising
@@ -171,7 +174,7 @@ Savings over clean pairs at the default (1x) error size, against WO:
 The controller's forecast has the front, the columns or the wave shifted 150 m earlier or later than
 the real wind (perfect forecast otherwise). Saving against WO, which uses no forecast:
 
-| Wind | Shift | FO | E045 | Eflight | Ereplan | Ereplan_m |
+| Wind | Shift | FO | $`E_{0.45}`$ | $`E_{\text{flight}}`$ | $`E_{\text{replan}}`$ | $`E_{\text{replan,m}}`$ |
 |---|---|---|---|---|---|---|
 | front | -150 m | +0.5% | +1.1% | +1.1% | +0.6% | +0.7% |
 | front | +150 m | -0.9% | +0.7% | +0.7% | +0.3% | +0.2% |
@@ -189,7 +192,7 @@ any forecast-based controller here.
 ## 4. When the route's wind is not known: one fixed value
 
 Each wind flown with $`\eta_{\text{ref}}`$ fixed at 0.46 to 0.50 (perfect forecast otherwise; 25 more flights, all
-clean). Saving against WO; 0.45 is E045:
+clean). Saving against WO; 0.45 is $`E_{0.45}`$:
 
 | Wind | Trip value | 0.45 | 0.46 | 0.47 | 0.48 | 0.49 | 0.50 |
 |---|---|---|---|---|---|---|---|
@@ -201,7 +204,7 @@ clean). Saving against WO; 0.45 is E045:
 | worst, points behind the best value | | 10.3 | 3.5 | **1.7** | 3.1 | 4.5 | 5.8 |
 
 - **0.47 is the best single value**: never more than 1.7 points behind the best fixed value, mean
-  +2.4% against WO (0.45: -1.0%, and Eflight's route average also +2.4%).
+  +2.4% against WO (0.45: -1.0%, and $`E_{\text{flight}}`$'s route average also +2.4%).
 - The trip value predicts the best fixed value in 4 of 5 winds; the wave (motor off for part of the
   optimum) wants 0.48 rather than its 0.493.
 - Below the trip value the plane arrives high in the goal cone (up to +11.6 m), above it low (down to
@@ -215,10 +218,10 @@ clean). Saving against WO; 0.45 is E045:
 | Does the $`\lambda`$ update work? | Not tested separately (same update as `main`). Mean $`\lambda`$ 5.0-6.9 J/m across the winds. |
 | How sensitive is it to $`\eta_{\text{ref}}`$? | Very, as in every case. One value per trip is right (the optimum holds one); a value updated from the local wind is not. 0.45 costs up to 10 points in lift. |
 | Is a 10 s window long enough? | Not tested (Landon: $`N = 20`$ is best for a column). Per-re-plan $`\eta_{\text{ref}}`$ uses only the window, and loses to the per-flight value that sees the whole route. |
-| Does it reach the goal reliably? | Yes: 445 of 445 closed-loop flights. E045 arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
+| Does it reach the goal reliably? | Yes: 445 of 445 closed-loop flights. $`E_{0.45}`$ arrives at the cone edge (+11 m) in the lift winds; the oracle within 4.3 m. |
 | Does the cost match the metric? | Only when $`\eta_{\text{ref}}`$ is near the trip value (the metric prices stored energy at 0.45). |
 | How much forecast error can it handle? | Energy: at 1x, with the 0.8 m/s margin, ahead of WO or level. Limits: not without a larger speed margin. Feature position: 150 m off in a street is worse than no forecast. |
-| Does it stay stable? | No oscillation seen in the profiles. Worst solve 0.9-1.3 s against the 0.5 s step (6-12 flights per energy MPC, near the goal, as in Yuki's report); 3 solver failures in 50 Eflight flights. |
+| Does it stay stable? | No oscillation seen in the profiles. Worst solve 0.9-1.3 s against the 0.5 s step (6-12 flights per energy MPC, near the goal, as in Yuki's report); 3 solver failures in 50 $`E_{\text{flight}}`$ flights. |
 
 ## 6. Not done
 
