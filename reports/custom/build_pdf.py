@@ -35,7 +35,7 @@ def report_html():
     byline, rest = rest.strip().split("\n", 1)
     body = markdown.markdown(rest, extensions=["tables", "fenced_code", "sane_lists"])
     body = re.sub(r'<a href="[^"]*">(.*?)</a>', r"\1", body)
-    body = re.sub(r"<p><em>((?:Table|Figure) \d)", r'<p class="cap"><em>\1', body)    # captions
+    body = re.sub(r"<p><em>((?:Table|Figure) [A-Z]?\d)", r'<p class="cap"><em>\1', body)    # captions
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Custom wind: report</title>
 <link rel="stylesheet" href="pdf.css"></head>

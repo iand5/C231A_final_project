@@ -80,6 +80,8 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 
 *Figure 2: Front + early lift, perfect forecast. E045 (yellow) climbs to 169 m in the column and glides down for the rest of the trip; both per-re-plan versions follow the optimum's shape (dashed) more closely but stay above it after the column.*
 
+The same profiles for the other four winds are in Appendix A (Figures A1–A4).
+
 ## 3 Why one value per trip, not per window
 
 The energy MPC's cost is
@@ -186,3 +188,24 @@ python -m experiments.custom.study --workers 16     # about 10 minutes; cached i
 python -m experiments.custom.figures
 pip install markdown && python reports/custom/build_pdf.py
 ```
+
+
+## Appendix A: Flight profiles for the other four winds
+
+Each figure has the same layout as Figure 2. From top to bottom: the wind at 100 m, altitude, airspeed, throttle and the η<sub>ref</sub> each controller used. The colours are also the same: measured-wind baseline (orange), E045 (yellow), Ereplan (green), Ereplan_m (purple) and the trip optimum (dashed). All flights have a perfect forecast.
+
+![Front](figures/profile_front.png)
+
+*Figure A1: Front. E045 and the trip optimum both climb to about 119 m in the headwind and give the height back in the tailwind. The per-re-plan versions stay near 100 m and fly about 10 m low after the switch. Every energy MPC is within 1.2% of the optimum here.*
+
+![Front plus late lift](figures/profile_front_late.png)
+
+*Figure A2: Front + late lift. E045 climbs to 118 m in the headwind and again to 128 m in the column at 1100 m (the optimum tops out at 105 m). It then glides down to the goal with the motor off and arrives at 15 m/s.*
+
+![Lift/sink street](figures/profile_street.png)
+
+*Figure A3: Lift/sink street. Every controller slows in the rising air and speeds up through the sinking air, as the optimum does. E045 builds up height over the trip (154 m against the optimum's 126 m), turns the motor off after about 1330 m and arrives at 15 m/s.*
+
+![Lee wave](figures/profile_wave.png)
+
+*Figure A4: Lee wave. The trip optimum dives to 69 m in the sinking air, while every controller stays above about 97 m. E045 climbs to 146 m. The η<sub>ref</sub> matched to the local wind swings between 0.45 and 0.60 three times.*
