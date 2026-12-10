@@ -57,6 +57,54 @@ def test_baseline_holds_cruise_in_still_air():
     assert all(mpc.log()["success"])
 
 
+def reversals(y, tol):
+    """Changes of direction of y larger than tol (a count of oscillation)."""
+    n, ext, up = 0, y[0], None
+    for v in y[1:]:
+        if up is None:
+            if abs(v - ext) > tol:
+                up, ext = v > ext, v
+        elif (v > ext) == up:
+            ext = v
+        elif abs(v - ext) > tol:
+            n, up, ext = n + 1, not up, v
+    return n
+
+
+@pytest.mark.parametrize("dz", [50.0, -50.0])
+def test_zero_wind_baseline_follows_the_straight_line_to_the_goal(dz):
+    """Still air, goal higher or lower than the start: V_C, on the line, no oscillation."""
+    goal = (1500.0, 100.0 + dz)
+    mpc = BaselineZeroWindOptimized(WindField(), goal, U0)
+    log = Simulator(WindField()).run(mpc, S0, goal, u0=U0)
+    x, z, V, gam = log.s.T
+    assert log.reached and all(mpc.log()["success"])
+    assert np.abs(z - (100.0 + dz * x / 1500.0)).max() < 0.5           # on the line
+    assert np.abs(V - P.V_C).max() < 0.15                              # best-range speed
+    assert V[log.t > 10].mean() == pytest.approx(P.V_C, abs=0.02)
+    assert reversals(np.rad2deg(gam), 0.1) <= 2                        # one turn onto the line
+    assert reversals(np.rad2deg(log.u_act[:, 1]), 0.1) <= 2
+    assert reversals(log.u_act[:, 0], 0.01) <= 2
+
+
+def test_zero_wind_baseline_does_not_oscillate_in_strong_rising_air():
+    """A wide 3 m/s rising column: the plane cannot hold both the line and the speed (the motor is
+    off and it still climbs). It must leave the line smoothly, not swing up and down."""
+    from flightlab.wind.forecast import Bump
+    lift, goal = WindField(Bump(750.0, 200.0, 3.0)), (1500.0, 100.0)
+    mpc = BaselineZeroWindOptimized(lift, goal, U0)
+    log = Simulator(lift).run(mpc, S0, goal, u0=U0)
+    gam = np.rad2deg(log.s[:, 3])
+    assert log.reached
+    assert np.abs(gam).max() < 15.0
+    assert reversals(gam, 1.0) <= 3
+
+
+def test_wind_baselines_still_hold_the_goal_altitude():
+    assert BaselineWindOptimized(WindField(), (1500.0, 150.0), U0).path == "level"
+    assert BaselineZeroWindOptimized(WindField(), (1500.0, 150.0), U0).path == "line"
+
+
 def test_measured_wind_baseline_averages_recent_samples():
     mpc = BaselineWindOptimized(WindField(), (1500.0, 100.0), U0, window=4)
     for k in range(6):                                                  # only the last 4 count

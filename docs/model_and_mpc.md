@@ -397,13 +397,12 @@ results.
 
 ### Baseline MPCs
 
-Both baselines hold level flight at the goal altitude, track an airspeed reference $V_{ref}$, and ignore
-the battery. They differ only in $V_{ref}$:
+Both baselines track a path and an airspeed reference $V_{ref}$, and ignore the battery:
 
-| Baseline | Speed reference $V_{ref}$ | Uses the forecast? |
-|---|---|---|
-| **Zero-wind optimized** (`Baseline_zero_wind_optimized`) | still-air best-range speed $V_c$ = 12.35 m/s, whatever the wind | no |
-| **Wind optimized** (`Baseline_wind_optimized`) | best speed for the measured wind, averaged over the last 5 s | no |
+| Baseline | Speed reference $V_{ref}$ | Path | Uses the forecast? |
+|---|---|---|---|
+| **Zero-wind optimized** (`Baseline_zero_wind_optimized`) | still-air best-range speed $V_c$ = 12.35 m/s, whatever the wind | the straight line from start to goal, also when they are at different altitudes | no |
+| **Wind optimized** (`Baseline_wind_optimized`) | best speed for the measured wind, averaged over the last 5 s | level flight at the goal altitude | no |
 
 The code also keeps a third version, `Baseline_forecast_wind_optimized`, which uses the best speed for the forecast
 wind along the predicted path. It is not part of the standard runs.
@@ -421,6 +420,21 @@ J_{terminal} = \tilde s_N^\top P\,\tilde s_N,
 \qquad
 \tilde s_k = \underbrace{[z_k - z_G,\ V_k - V_{ref,k},\ \gamma_k]}_{\text{error from level flight at the reference speed}}
 ```
+
+The zero-wind baseline measures the error from the straight line instead of from level flight:
+
+```math
+\tilde s_k = [z_k - z_{line}(x_k),\ V_k - V_c,\ \gamma_k - \gamma_{line}],
+\qquad
+z_{line}(x) = z_0 + \frac{z_G - z_0}{x_G - x_0}\,(x - x_0),
+\qquad
+\gamma_{line} = \arctan\frac{z_G - z_0}{x_G - x_0}
+```
+
+where $(x_0, z_0)$ is the start point. Its altitude weight is larger (2 instead of 0.2), because it
+must stay on the line, and so is its flight-path-angle weight (8000 instead of 2000), which damps the
+altitude error. In strong rising air the plane cannot hold both the line and $V_c$ (with the motor
+off it still climbs); with the smaller angle weight it oscillates there.
 
 $Q$ puts no weight on $x$, so the plane
 moves forward freely. $P$ comes from LQR (linear quadratic regulator) on the model linearized at
@@ -592,7 +606,7 @@ Three areas. Within this project we may only do the first part of the first one.
 | Actuator lag $\tau_t,\ \tau_\alpha$ (simulated plane only) | 0.2 s, 0.3 s (assumed) |
 | Goal cone slope $c$, $V_{min}$ back-off | 0.1, 0.3 m/s |
 | $R = \mathrm{diag}(r_t, r_\alpha)$ (both MPCs) | 100, 20000 J per unit change squared |
-| Baseline $Q$ on $[z, V, \gamma]$ | 0.2, 50, 2000 J per unit error squared |
+| Baseline $Q$ on $[z, V, \gamma]$ | 0.2, 50, 2000 J per unit error squared (zero-wind baseline, on the line: 2, 50, 8000) |
 
 **Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
 

@@ -22,7 +22,7 @@ problem, no lag, no forecast error): a lower bound, not a controller. Details an
 <img class="fig" src="figures/headline_rising.png" alt="Rising air: three controllers and the trip optimum">
 <div class="dark">
   <p><b>Result for rising air, 3 m/s</b></p>
-  <p>Energy MPC 3564 J: <b>+1.7% against ZW, −11.9% against WO</b> (3626 J and 3184 J). The trip optimum is
+  <p>Energy MPC 3564 J: <b>+13.7% against ZW, −11.9% against WO</b> (4131 J and 3184 J). The trip optimum is
   2804 J, so there is 12% to gain over WO and the energy MPC gains none of it. It keeps cruise throttle up
   to the column, raises it to 0.25 on the way in, and leaves at 163 m, 39 m above the optimum. It then
   follows the goal cone down with the motor off at up to 16.4 m/s and arrives 11.3 m high. The whole 380 J
@@ -35,7 +35,7 @@ problem, no lag, no forecast error): a lower bound, not a controller. Details an
 <img class="fig" src="figures/headline_sinking.png" alt="Sinking air: three controllers and the trip optimum">
 <div class="dark">
   <p><b>Result for sinking air, 3 m/s</b></p>
-  <p>Energy MPC 11391 J: <b>+9.3% against ZW, +0.08% against WO</b> (12563 J and 11400 J). The trip optimum
+  <p>Energy MPC 11391 J: <b>+8.6% against ZW, +0.08% against WO</b> (12468 J and 11400 J). The trip optimum
   is 11186 J, so the energy MPC and WO are both within 1.9% of it and there is little left to gain. The
   energy MPC slows to 11.1 m/s before the column, crosses it at 21.6 m/s, loses 28 m and arrives 10.5 m
   low. The optimum climbs 5 m before the column, crosses at 19.7 m/s and loses 15 m.</p>
