@@ -2,6 +2,10 @@
 
 Landon Krivanec, 12/4. Branch `landon/rising-sinking-air`, built on `main` (f84e7e6).
 
+*Updated 12/9 (Dillon): the zero-wind baseline (ZW) now follows the straight line from start to goal
+(branch `dillon/zero-wind-line`). Its 148 flights were flown again and every ZW number below is new;
+the other 417 flights are unchanged.*
+
 The wind is one smooth column of vertical wind, 3 m/s at its centre (x = 750 m) and 100 m wide, on
 the 1500 m route. This note says what the three controllers do in it and answers the open questions
 of [`model_and_mpc.md`](model_and_mpc.md) for a wind that is in one place, not everywhere. Every
@@ -51,14 +55,14 @@ use on the same trip. No file in `flightlab/` was changed.
 |---|---|---|
 | Trip optimum (least possible, see below) | 2804 | 11186 |
 | Baseline, measured-wind speed (WO) | 3184 | 11400 |
-| Baseline, still-air speed (ZW) | 3626 | 12563 |
+| Baseline, still-air speed (ZW) | 4131 | 12468 |
 | Energy MPC, `eta_ref` = 0.45 (current) | 3564 | 11391 |
 | Energy MPC, `eta_ref` matched to the wind (0.506 / 0.440) | **3059** | **11373** |
 
-- **Rising air, as designed:** the energy MPC uses 11.9% more fair energy than WO and is only 1.7%
+- **Rising air, as designed:** the energy MPC uses 11.9% more fair energy than WO and is 13.7%
   better than ZW. It climbs to 163 m, 39 m higher than the optimum, and is then forced down the goal
   cone at up to 16.4 m/s with the motor off.
-- **Sinking air, as designed:** the energy MPC ties WO (0.08% better) and beats ZW by 9.3%. Both are
+- **Sinking air, as designed:** the energy MPC ties WO (0.08% better) and beats ZW by 8.6%. Both are
   within 1.9% of the optimum, so there is little left to gain.
 - **The cause is `eta_ref`, not the horizon.** The energy MPC holds the throttle where one more
   battery joule buys `eta_ref` joules of stored energy. The trip optimum does the same thing, but at
@@ -75,8 +79,8 @@ use on the same trip. No file in `flightlab/` was changed.
 - **Cases.** Rising and sinking columns of 3 m/s (also 1 and 2 m/s), width 100 m (also 50 and
   200 m), centre at 750 m (also 300 and 1200 m), goal at the start altitude (also 50 m above and
   below). Start in trim at 100 m and 12.35 m/s. Actuator lag on unless stated.
-- **Three controllers** from `main`, unchanged: `Baseline_zero_wind_optimized` (ZW),
-  `Baseline_wind_optimized` (WO) and `energy`. No file in `flightlab/` was edited.
+- **Three controllers**: `Baseline_zero_wind_optimized` (ZW, the straight-line version of
+  `dillon/zero-wind-line`), and `Baseline_wind_optimized` (WO) and `energy` from `main`, unchanged.
 - **Trip optimum** (new, `trip_optimum` in `experiments/bump_study.py`). One open-loop problem over
   the whole trip with the wind known: least battery energy from trim at the start to level flight at
   cruise speed 20 m before the goal, with the limits of the MPCs. Start and end store the same
@@ -180,8 +184,8 @@ optimum, lower is better):
   eighth (width 50 m). In sinking air matched and 0.45 are within 0.7% of each other everywhere.
 - **Width 200 m:** the optimum needs no battery at all. The matched energy MPC scores below it
   because it arrives 11.4 m high and the optimum's end state is pinned to the goal altitude.
-- **Width 200 m and centre 1200 m:** both baselines fail. They are carried out of the goal cone by up
-  to 8.7 m and exceed the 30° flight-path limit for 0.6 to 17.5 s. The energy MPC stays inside.
+- **Width 200 m and centre 1200 m:** WO fails. It is carried out of the goal cone by up to 8.5 m
+  and exceeds the 30° flight-path limit for 5.7 to 17.5 s. ZW and the energy MPC stay inside.
 - **Goal 50 m below, rising air:** the energy MPC at 0.45 uses 6046 J against 3667 J for WO, the
   worst result of the study. It climbs to 133 m and then has 83 m to lose. The trip optimum for this
   case did not converge, so there is no matched flight.
@@ -236,8 +240,8 @@ The simulation does not model the delay: the input is applied at once however lo
 
 **Q4, goal.** Final altitude error of the energy MPC at 0.45: +11.3 m (rising), −10.5 m (sinking).
 Matched: +3.3 m and +1.4 m. With the goal 50 m higher the energy MPC is far ahead in both winds
-(rising 2973 J against 3913 J for WO; sinking 11637 J against 12138 J), because the baselines climb
-at once at high throttle. Goal 50 m lower: sinking 11429 J against 11703 J; rising is the 6046 J
+(rising 2973 J against 3913 J for WO; sinking 11637 J against 12138 J), because WO climbs
+at once at high throttle (ZW follows the straight line to the goal: 3832 J and 12865 J). Goal 50 m lower: sinking 11429 J against 11703 J; rising is the 6046 J
 flight above.
 
 **Q6, drifting forecast errors.** Rising air, fair energy minus WO's in the same wind, per seed
@@ -248,7 +252,7 @@ flight above.
 | Rising air, 45 error flights each | Mean fair energy [J] | Uses less than WO in | Failed |
 |---|---|---|---|
 | WO | 4022 | | 4 |
-| ZW | 4276 | 7 of 45 | 2 |
+| ZW | 4717 | 4 of 45 | 0 |
 | Energy, `eta_ref` = 0.45 | 4289 | 9 of 45 | 8 |
 | Energy, `eta_ref` = 0.50 | 3650 | 38 of 45 | 8 |
 
@@ -257,7 +261,7 @@ one flight), so a percentage can be any size. All 16 failures of the energy MPC 
 default error size: up to 2.9 s below V_min or up to 2.1 m outside the cone. Five seeds per cell is
 few; the largest gaps in the figure are single seeds.
 
-Sinking air: against ZW the saving stays at 8 to 12% for every error kind and size. Against WO it is
+Sinking air: against ZW the saving stays at 8 to 11% for every error kind and size. Against WO it is
 between −0.6% and +1.0%, except −4.1% for both errors at twice the default (3 clean pairs). The
 energy MPC fails 3 of 45 flights, the baselines none.
 
@@ -268,12 +272,12 @@ constant offset for the whole flight, and at 10 s it changes several times insid
 | Mean fair energy [J], 5 seeds | τ = 10 s | τ = 30 s | τ = 90 s |
 |---|---|---|---|
 | Rising: WO | 3619 | 4095 | 4802 |
-| Rising: ZW | 3715 | 4223 | 5180 |
+| Rising: ZW | 4316 | 4794 | 5597 |
 | Rising: energy, `eta_ref` = 0.45 | 3937 | 4297 | 5187 |
 | Rising: energy, `eta_ref` = 0.50 | 3118 | 3652 | 4820 |
 | Rising: energy 0.50 uses less than WO in | 5 of 5 | 5 of 5 | 2 of 5 |
 | Sinking: WO | 12112 | 12606 | 12843 |
-| Sinking: ZW | 13454 | 14077 | 14544 |
+| Sinking: ZW | 13317 | 13930 | 14382 |
 | Sinking: energy, `eta_ref` = 0.45 | 11987 | 12668 | 13308 |
 | Sinking: energy saved against WO | +1.0% | −0.5% | −1.7% (4 clean pairs) |
 
@@ -307,7 +311,7 @@ than the real one.
 - **Rising air at 0.50** (four cases flown): −100 m 2861 J, +100 m 3385 J, real only 3107 J, forecast
   only 7958 J, against 3155, 3142, 3138 and 7683 J for WO. A high `eta_ref` set for a column that is
   not there costs 3.6%: the plane sells height and nothing gives it back.
-- The baselines change by up to 3% with the shift. They do not use the forecast for their speed
+- WO changes by up to 3% with the shift and ZW by up to 8%. They do not use the forecast for their speed
   reference, but their prediction model contains the forecast wind (`MPCBase`), so "the baselines
   use no forecast" in `SCOPE.md` is not quite true.
 
