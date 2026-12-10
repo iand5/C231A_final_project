@@ -42,9 +42,11 @@ from .common import MPCBase, R_SMOOTH
 Q_TRACK = np.diag([0.2, 50.0, 2000.0])
 # Weights for path="line" (the zero-wind baseline): the altitude error is now the distance from the
 # straight start-goal line, which the plane must stay on, so it is weighted more. Tuned 2026-12-09:
-# 2 keeps the plane within 0.3 m of the line for a goal 50 m higher or lower and does not oscillate;
-# 5 oscillates in 3 m/s rising air, where the plane cannot hold both the line and the speed.
-Q_LINE = np.diag([2.0, 50.0, 2000.0])
+# an altitude weight of 2 keeps the plane within 0.3 m of the line for a goal 50 m higher or lower.
+# The flight-path-angle weight is the damping of the altitude error (its rate is V times the angle
+# error). With 2000 the plane oscillates (flight-path angle beyond +-40 deg) in 3 m/s rising air,
+# where the motor is off and it cannot hold both the line and the speed; with 8000 it does not.
+Q_LINE = np.diag([2.0, 50.0, 8000.0])
 # The speed reference stays this far above V_min: tracking a speed that sits exactly on the
 # minimum-speed limit (the speed to fly in rising air) makes the controller chatter against it.
 V_REF_MARGIN = 0.5
