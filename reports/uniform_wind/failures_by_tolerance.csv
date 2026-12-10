@@ -26,8 +26,8 @@ tailwind,{},Baseline_wind_optimized,2.0,0,115
 tailwind,{},energy,0.5,75,115
 tailwind,{},energy,1.0,31,115
 tailwind,{},energy,2.0,0,115
-rising_uniform,{},Baseline_zero_wind_optimized,0.5,2,75
-rising_uniform,{},Baseline_zero_wind_optimized,1.0,1,75
+rising_uniform,{},Baseline_zero_wind_optimized,0.5,1,75
+rising_uniform,{},Baseline_zero_wind_optimized,1.0,0,75
 rising_uniform,{},Baseline_zero_wind_optimized,2.0,0,75
 rising_uniform,{},Baseline_wind_optimized,0.5,3,75
 rising_uniform,{},Baseline_wind_optimized,1.0,0,75
@@ -62,8 +62,8 @@ tailwind_light,{},Baseline_wind_optimized,2.0,0,5
 tailwind_light,{},energy,0.5,1,5
 tailwind_light,{},energy,1.0,0,5
 tailwind_light,{},energy,2.0,0,5
-rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,0.5,4,15
-rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,1.0,3,15
+rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,0.5,0,15
+rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,1.0,0,15
 rising_uniform,{'wz': 1.0},Baseline_zero_wind_optimized,2.0,0,15
 rising_uniform,{'wz': 1.0},Baseline_wind_optimized,0.5,4,15
 rising_uniform,{'wz': 1.0},Baseline_wind_optimized,1.0,0,15

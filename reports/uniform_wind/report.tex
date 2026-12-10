@@ -39,10 +39,10 @@ more than a quarter of the clean pairs, the cell reads ``not meaningful'' and gi
 \begin{itemize}
 \item \textbf{The energy MPC beats the zero-wind baseline in every core wind case, but the measured-wind baseline
   only in the tailwind.} With a perfect forecast it saves 6.07\% (headwind 6 m/s), 2.10\% (tailwind 8 m/s),
-  2.82\% (rising 0.5 m/s) and 2.99\% (sinking 0.5 m/s) of fair energy against \ZW. Against \WO{} it saves
+  3.17\% (rising 0.5 m/s) and 2.97\% (sinking 0.5 m/s) of fair energy against \ZW. Against \WO{} it saves
   0.34\% in the tailwind and loses 1.40\%, 10.29\% and 0.62\% in the other three. All 15 of these flights are
   clean (goal reached, within limits). In still air the numbers repeat Yuki's: 7571 J against 7558 and 7559 J. The exception among the extra
-  cases is strong lift (rising 1 m/s), where the energy MPC uses 1661 J more than \ZW{} (last bullet).
+  cases is strong lift (rising 1 m/s), where the energy MPC uses 1517 J more than \ZW{} (last bullet).
 \item \textbf{Most of the gap to the measured-wind baseline is $\etaref$.} The plane holds height only where
   $\etaref$ equals the marginal efficiency of the propulsion at the level-flight throttle. At each case's best
   speed that efficiency is 0.433 to 0.495, not 0.45, so the plane climbs 17.6 m (headwind) or 25.3 m (rising),
@@ -58,13 +58,13 @@ more than a quarter of the clean pairs, the cell reads ``not meaningful'' and gi
   table value changes the saving by at most 0.08 points. Holding it at the still-air 5.11 J/m costs up to 35\%
   in wind.
 \item \textbf{Forecast error mostly costs flights, not energy.} The energy MPC breaks a limit for more than
-  0.5 s in 117 of 395 forecast-error flights (75 of 115 in the tailwind). \WO{} fails 67 of 395 and \ZW{} 6 of 395.
+  0.5 s in 117 of 395 forecast-error flights (75 of 115 in the tailwind). \WO{} fails 67 of 395 and \ZW{} 1 of 395.
   In the tailwind the energy MPC fails all 15 seeds at the largest errors (scale and ``both'' at size 2, and
   $\tau = 10$ s); that is a robust result, not a small sample. Almost all failures are short dips below $\Vmin$:
   with a 2 s tolerance the energy MPC fails 3 of 395. The savings against \ZW{} hold in the headwind and sinking air. Against \WO{}, which measures the true wind,
   the energy MPC stays behind in most error settings.
 \item \textbf{In rising air of 1 m/s the energy MPC pays to climb.} It spends 3364 J of battery to climb to the
-  top of the goal cone, while the baselines spend 98 and 10 J. The height is worth nothing at the goal. With
+  top of the goal cone, while the baselines spend 44 and 10 J. The height is worth nothing at the goal. With
   $\etaref = 0.6$ the paid climb disappears and the energy MPC ends 119 J better than \WO.
 \item \textbf{Follow-up (6 December): $\etaref$ set from the forecast wind works, mostly.} One value per flight,
   computed before take-off from the forecast (Section~\ref{sec:etafc}). With a perfect forecast it turns rising air
@@ -87,7 +87,7 @@ altitude, the run stops within $R_G = 20$ m of the goal. Goal cone: $|z - z_G| \
 three controllers use $N = 20$, $\Delta t = 0.5$ s, actuator lag on.
 
 \begin{itemize}
-\item \ZW{} (ZW in tables) always flies 12.35 m/s.
+\item \ZW{} (ZW in tables) always flies 12.35 m/s, along the straight line from start to goal (the version of branch \texttt{dillon/zero-wind-line}; its flights were flown again on 12/9 and every ZW number here is from those).
 \item \WO{} (WO) flies the best speed for the wind it \emph{measured} over the last 5 s. It uses no forecast. In the
   figures it is labelled ``baseline (wind plan)''.
 \item \texttt{energy} (E), the energy MPC, plans with the wind forecast. Under forecast error, \WO{} therefore sees the
@@ -120,7 +120,7 @@ to the moment the end of the planning window first passes the goal $x$. The stan
 
 \begin{table}[htbp]\caption{Extra cases, perfect forecast. In rising air of 1 m/s both baselines have negative fair
 energy (the lift gives them height for free), so a percentage is not meaningful; the cell gives the energy MPC's fair energy minus the baseline's
-instead (it uses 1661 J more than ZW and 2519 J more than WO). These cases have no standard run plot; they appear in
+instead (it uses 1517 J more than ZW and 2519 J more than WO). These cases have no standard run plot; they appear in
 the tables and in Figs.~\ref{fig:why2} and~\ref{fig:why4}.}\label{tab:extra}
 \tab{extra}\end{table}
 
@@ -214,7 +214,7 @@ planning limit $\Vmin+0.3$. Source: \texttt{why/vmin.csv}.}\label{tab:vmin}\tab{
 
 \subsection{Why does the energy MPC spend battery to climb in rising air of 1 m/s?}\label{sec:rising}
 \textbf{Observation.} This is the largest surprise in the Q1 tables. In rising air of 1 m/s the energy MPC is the only controller that spends
-real battery: 3364 J, against 98 J (ZW) and 10 J (WO). It runs the motor (mean throttle 0.140) up to 165.8 m at
+real battery: 3364 J, against 44 J (ZW) and 10 J (WO). It runs the motor (mean throttle 0.140) up to 165.8 m at
 $x = 936$ m, where the cone top is 166.4 m. Then it glides down along the cone top, giving the height away. Its fair
 energy is 2519 J worse than \WO.
 
@@ -274,7 +274,7 @@ panels, so do not read them across panels.}\end{figure}
 
 \subsection{Is a 10 s window long enough?}
 It depends on the wind. $N = 20$ is best of 10/20/40 in still air and in the headwind, and ties $N = 40$ in the
-tailwind (4491 against 4493 J). In rising air a longer window helps: $N = 40$ saves 7.45\% against ZW and loses
+tailwind (4491 against 4493 J). In rising air a longer window helps: $N = 40$ saves 7.68\% against ZW and loses
 only 4.92\% to WO, against $-10.29\%$ for $N = 20$. In sinking air the shortest window is best: $N = 10$ gives 11702 J, level
 with WO (+0.03\%). Worst solve times exceed the 500 ms step for the energy MPC in still air ($N = 20$, 40) and in the headwind
 ($N = 10$, 40), but not for the baselines in the perfect-forecast flights of Tables~\ref{tab:still}--\ref{tab:su} (worst 276 ms).
@@ -290,6 +290,7 @@ own scale.}\end{figure}
 With a perfect forecast, yes. All 30 flights with the goal 30 m above or below the start are clean. With forecast
 errors (seeds 1--3) the baselines are clean in all 30 flights. The energy MPC fails 5 of 30, all by breaking a limit:
 1 in the headwind with the goal below, 1 in the tailwind with the goal above, and all 3 in the tailwind with the goal below.
+With the goal at a different altitude \ZW{} follows the straight line to it, and with a perfect forecast it then uses less fair energy than the energy MPC in still air ($-0.67\%$ and $-1.14\%$ for the goal above and below) and in the tailwind with the goal above ($-1.32\%$) (Table~ef{tab:q4}).
 
 \textbf{The 11 m miss.} The energy MPC arrives about 11 m off the goal altitude in the headwind, rising and sinking air (Tables~\ref{tab:hw},
 \ref{tab:ru}, \ref{tab:su} and~\ref{tab:goal}) and in the goal-$\pm 30$ m flights (Table~\ref{tab:q4}). This is
@@ -329,17 +330,17 @@ to 15 seeds (the pair counts in the tables show how many are clean).
 
 \begin{itemize}
 \item \textbf{Failures.} The energy MPC fails more often than either baseline (Table~\ref{tab:fail}): 117 of 395
-  forecast-error flights break a limit for more than 0.5 s, against 67 for \WO{} and 6 for \ZW. In the tailwind it fails
+  forecast-error flights break a limit for more than 0.5 s, against 67 for \WO{} and 1 for \ZW. In the tailwind it fails
   75 of 115 (\WO{} 50, \ZW{} none). At scale $\times 2$, both $\times 2$ and $\tau = 10$ s it fails all 15 seeds, every one
   with more than 0.5 s below $\Vmin$, and none by missing the goal. With 15 seeds this is a robust result, not a small
   sample. 174 of the 190 failed error flights (all controllers) include time below $\Vmin$; the other 16 break the
   flight-path-angle limit (12 baseline flights in rising air, 4 energy-MPC flights). None missed the goal. The breaches
   are short: at a 2 s tolerance the energy MPC fails 3 of 395 and the baselines none.
-\item \textbf{Against \ZW} the saving grows with error in the headwind (+6.07\% perfect, +12.95\% for ``both'' at size 1,
-  +16.15\% at size 2 from 9 pairs) and holds in sinking air (+2.15 to +2.99\% across error kinds and sizes at $\tau = 30$ s; +3.01 and +2.12\% at $\tau = 10$ and 120 s). In the tailwind it
-  holds with scale errors (+4.50\% at size 1, from only 4 pairs, because the energy MPC failed 11 of 15) but shrinks with added errors ($+0.80\%$ and $-0.16\%$ at
-  sizes 0.5 and 1, 5 pairs each). The added $\times 2$ mean ($-24.52\%^\dagger$, 9 pairs) is driven by single seeds: seed 12
-  alone gives $-197\%$. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-9.58\%^\dagger$, $-5.76\%$; $^\dagger$ marks a mean that one or two seeds
+\item \textbf{Against \ZW} the saving grows with error in the headwind (+6.07\% perfect, +13.07\% for ``both'' at size 1,
+  +15.48\% at size 2 from 9 pairs) and holds in sinking air (+2.14 to +3.10\% across error kinds and sizes at $\tau = 30$ s; +3.04 and +1.99\% at $\tau = 10$ and 120 s). In the tailwind it
+  holds with scale errors (+4.78\% at size 1, from only 4 pairs, because the energy MPC failed 11 of 15) but shrinks with added errors ($+0.84\%$ and $-0.06\%$ at
+  sizes 0.5 and 1, 5 pairs each). The added $\times 2$ mean ($-11.14\%^\dagger$, 9 pairs) is driven by single seeds: seed 12
+  alone gives $-90\%$. In rising air it turns negative with ``added'' and ``both'' errors at size 1 ($-8.05\%^\dagger$, $-4.60\%$; $^\dagger$ marks a mean that one or two seeds
   dominate, as in the tables: mean and median of the per-seed savings differ by more than 5 points).
 \item \textbf{Against \WO} the energy MPC stays behind in most settings. That is expected, because \WO{} measures the true
   wind and the energy MPC plans with the wrong one. It is ahead mainly in the headwind at the larger sizes (+2.22\% for
@@ -352,13 +353,13 @@ to 15 seeds (the pair counts in the tables show how many are clean).
   the cell is marked $^\ddagger$; the caption gives how many and the energy MPC's extra fair energy in joules over all
   clean pairs. If more than a quarter of the clean pairs are like that, the cell gives only the joules (``not
   meaningful''). This happens in rising air at size 2 (1 or 2 of 7--8 pairs per cell) and once in the tailwind. Every
-  rising-air size-2 cell is a loss: $-7.48\%^\ddagger$ and $-63.37\%^{\dagger\ddagger}$ against ZW and
+  rising-air size-2 cell is a loss: $-2061\%^{\dagger\ddagger}$ and $-338\%^{\dagger}$ against ZW and
   $-8.81\%^{\dagger\ddagger}$ against WO for ``added'' and ``both''; ``both'' against WO (2 of 7 pairs negative) is not
-  meaningful, +771 J. Over all clean pairs the energy MPC uses 588 to 782 J more fair energy there. The baselines' fair energy in rising air is a few hundred
-  joules, so single seeds still swing the \% (seed 4, both $\times 2$ against ZW: $-322\%$).
+  meaningful, +771 J. Over all clean pairs the energy MPC uses 588 to 771 J more fair energy there. The baselines' fair energy in rising air is a few hundred
+  joules or less, so single seeds set the \%: against ZW, seed 4 with ``added'' $\times 2$ has a baseline of 13 J ($-14384\%$) and seed 9 with ``both'' $\times 2$ one of 72 J ($-2106\%$).
 \item The correlation time (Table~\ref{tab:q6tau}) and the extra cases (Table~\ref{tab:q6x}) are in the appendix. In
-  rising air of 1 m/s with ``both'' errors the energy MPC uses on average 1037 J more than ZW and 1670 J more than WO
-  over 11 clean pairs. 4 and 5 of those pairs have negative baseline energy, so both cells are ``not meaningful''.
+  rising air of 1 m/s with ``both'' errors the energy MPC uses on average 1190 J more than ZW (15 clean pairs) and 1670 J more than WO
+  (11 clean pairs). 5 and 5 of those pairs have negative baseline energy, so both cells are ``not meaningful''.
 \end{itemize}
 
 \begin{table}[htbp]\caption{Q6, saving against \ZW{} by error kind and size ($\tau = 30$ s), ``mean (clean pairs; baseline
@@ -512,7 +513,7 @@ This is a one-line, opt-in change. It does not touch the larger issues ($\etaref
   with the question(s) that flew them. \texttt{failures\_by\_tolerance.csv}: Table~\ref{tab:fail}.
 \item \texttt{reports/uniform\_wind/tables/*.tex}: every table of this report and the summary, written by
   \texttt{reports/uniform\_wind/tables.py}. That script also prints the few numbers in the text that are in no table
-  (flight counts, the failure breakdown, the rising-air level $\gamma_a$, the 1661/2519 J, the $\lambda$ end values,
+  (flight counts, the failure breakdown, the rising-air level $\gamma_a$, the 1517/2519 J, the $\lambda$ end values,
   the headwind speed dip and the rising-air top speed). Savings rule (\texttt{NEG\_BASE\_MAX} in \texttt{tables.py}):
   clean pairs whose baseline fair energy is $\le 0$ are left out of the \% (cell marked $^\ddagger$); if they are more
   than a quarter of a cell's clean pairs, the cell reads ``not meaningful'' with the energy MPC's extra fair energy

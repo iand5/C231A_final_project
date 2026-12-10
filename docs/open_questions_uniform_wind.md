@@ -15,7 +15,9 @@ reference.
   (perfect forecast, plus errors of kind "both" at size 1 in Q6): headwind 3 m/s, tailwind 4 m/s, rising
   1 m/s, sinking 1 m/s. The vertical cases (`rising_uniform`, `sinking_uniform`, the `wz` option) are new in
   `flightlab/wind/cases.py`. 1477 distinct flights in all.
-- **Three controllers.** `Baseline_zero_wind_optimized` (ZW, always 12.35 m/s), `Baseline_wind_optimized`
+- **Three controllers.** `Baseline_zero_wind_optimized` (ZW, always 12.35 m/s, on the straight line from
+  start to goal: the version of branch `dillon/zero-wind-line`, flown again 12/9, so every ZW number here
+  is from those flights), `Baseline_wind_optimized`
   (WO, best speed for the wind it measured over the last 5 s, no forecast) and `energy` (E, the energy MPC).
   Under forecast error WO sees the true wind and the energy MPC does not.
 - **Fair energy** is battery energy minus the stored energy gained, priced at η_ref = 0.45 for every flight.
@@ -45,9 +47,9 @@ Perfect forecast, fair-energy saving of the energy MPC (all 15 core flights clea
 | still air | −0.18% | −0.17% |
 | headwind 6 m/s | +6.07% | −1.40% |
 | tailwind 8 m/s | +2.10% | +0.34% |
-| rising 0.5 m/s | +2.82% | −10.29% |
-| sinking 0.5 m/s | +2.99% | −0.62% |
-| rising 1 m/s | not meaningful (E uses 1661 J more) | not meaningful (E uses 2519 J more) |
+| rising 0.5 m/s | +3.17% | −10.29% |
+| sinking 0.5 m/s | +2.97% | −0.62% |
+| rising 1 m/s | not meaningful (E uses 1517 J more) | not meaningful (E uses 2519 J more) |
 
 | # | Question | Answer in steady wind |
 |---|---|---|
@@ -56,7 +58,7 @@ Perfect forecast, fair-energy saving of the energy MPC (all 15 core flights clea
 | 3 | Is 10 s enough? | Depends on the wind. N = 20 is best in still air and headwind; in rising air N = 40 is much better. |
 | 4 | Reaches the goal? | Yes with a perfect forecast (30 of 30). With errors the energy MPC fails 5 of 30 flights (limits only). |
 | 5 | Cost matches metric? | Not in steady wind: battery minus fair is −845 J (sinking) to +1416 J (rising). |
-| 6 | How much forecast error? | The energy MPC fails 117 of 395 error flights (WO 67, ZW 6). Savings against ZW hold in headwind and sinking air. Against WO it mostly stays behind. |
+| 6 | How much forecast error? | The energy MPC fails 117 of 395 error flights (WO 67, ZW 1). Savings against ZW hold in headwind and sinking air. Against WO it mostly stays behind. |
 | 7 | Stable? | Yes. No oscillation, with or without lag. |
 
 ## The odd behaviours (report Section 2)
@@ -79,7 +81,7 @@ the window reaches the goal, because the best speed is at or near the planning l
 tailwind is a knife edge (best speed 0.3 m/s above the limit).
 
 **Paid climb in rising air of 1 m/s (2.4).** The energy MPC spends 3364 J of battery to climb to the top of
-the goal cone (98 J ZW, 10 J WO), because η > η_ref there. With η_ref = 0.6 the climb disappears and it ends
+the goal cone (44 J ZW, 10 J WO), because η > η_ref there. With η_ref = 0.6 the climb disappears and it ends
 119 J better than WO.
 
 **The 11 m goal miss (Q4).** Geometry, not an error: the run stops 20 m from the goal, and on the cone edge
@@ -97,8 +99,8 @@ values agree within 0.1 points. Holding it at the still-air 5.11 J/m gives savin
 |---|---|---|---|
 | headwind | 9.16 | +6.07, −1.40 | −8.86 |
 | tailwind | 3.04 | +2.10, +0.34 | −1.46 |
-| rising 0.5 | 1.94 | +2.82, −10.29 | −35.39 |
-| sinking 0.5 | 7.88 | +2.99, −0.62 | −4.38 |
+| rising 0.5 | 1.94 | +3.17, −10.29 | −35.39 |
+| sinking 0.5 | 7.88 | +2.97, −0.62 | −4.38 |
 
 With scale errors in the tailwind, WO fails 3 of 5 flights and the energy MPC 4 of 5, so there is at
 most one clean pair (report Appendix B).
@@ -119,8 +121,8 @@ It depends on the wind (savings vs ZW, vs WO):
 | still air | −1.40, −1.39 | −0.18, −0.17 | −0.39, −0.38 |
 | headwind | +4.38, −3.22 | +6.07, −1.40 | +5.15, −2.40 |
 | tailwind | +1.63, −0.14 | +2.10, +0.34 | +2.05, +0.29 |
-| rising 0.5 | −8.92, −23.68 | +2.82, −10.29 | +7.45, −4.92 |
-| sinking 0.5 | +3.58, +0.03 | +2.99, −0.62 | +2.00, −1.66 |
+| rising 0.5 | −8.46, −23.68 | +3.17, −10.29 | +7.68, −4.92 |
+| sinking 0.5 | +3.57, +0.03 | +2.97, −0.62 | +1.95, −1.66 |
 
 Solve times are with 14 flights in parallel, so they say little.
 
@@ -128,7 +130,9 @@ Solve times are with 14 flights in parallel, so they say little.
 
 With a perfect forecast, yes: all 30 flights with the goal 30 m above or below the start are clean. With
 forecast errors (seeds 1-3) the baselines are clean in all 30 flights and the energy MPC fails 5 of 30, all
-by limit breaches (1 headwind goal below, 1 tailwind goal above, 3 tailwind goal below). The energy MPC
+by limit breaches (1 headwind goal below, 1 tailwind goal above, 3 tailwind goal below). ZW follows the
+straight line to the goal, and with a perfect forecast it then uses less fair energy than the energy MPC in
+still air (E −0.67% goal above, −1.14% goal below) and in the tailwind with the goal above (−1.32%). The energy MPC
 arrives about 11 m off the goal altitude; see the geometry above.
 
 ## Q5. Does the cost match the metric? (report 3.5)
@@ -144,22 +148,22 @@ air (113.3 s).
 
 Errors of kind "scale", "added" and "both", sizes 0.5, 1, 2, τ = 10, 30, 120 s.
 
-- **Failures** (breach longer than 0.5 s; error flights of all nine cases, 395 each): ZW 6, WO 67, E 117.
+- **Failures** (breach longer than 0.5 s; error flights of all nine cases, 395 each): ZW 1, WO 67, E 117.
   In the tailwind E fails 75 of 115 (WO 50, ZW 0), and all 15 seeds at scale ×2, both ×2 and τ = 10 s.
-  At a 1 s tolerance: ZW 4, WO 14, E 42. At 2 s: 0, 0, 3. None missed the goal (report 3.6; `tables.py` prints the count).
-- **Against ZW** the saving grows with error in the headwind (+6.07% perfect, +12.95% for "both" ×1,
-  +16.15% ×2) and holds in sinking air (+2.15 to +2.99%). In the tailwind it holds with scale errors (+4.50%
-  from only 4 pairs, because E failed 11 of 15) and shrinks with added errors (+0.80%, −0.16%; added ×2 is
-  −24.52%†, 9 pairs, driven by seed 12 at −197%).
+  At a 1 s tolerance: ZW 0, WO 14, E 42. At 2 s: 0, 0, 3. None missed the goal (report 3.6; `tables.py` prints the count).
+- **Against ZW** the saving grows with error in the headwind (+6.07% perfect, +13.07% for "both" ×1,
+  +15.48% ×2) and holds in sinking air (+2.14 to +3.10%). In the tailwind it holds with scale errors (+4.78%
+  from only 4 pairs, because E failed 11 of 15) and shrinks with added errors (+0.84%, −0.06%; added ×2 is
+  −11.14%†, 9 pairs, driven by seed 12 at −90%).
 - **Against WO** the energy MPC mostly stays behind, as expected: WO measures the true wind. It is ahead in
   the headwind at larger sizes (+2.22% "both" ×1, +4.24% added ×2, +6.20% both ×2 from 3 pairs).
 - **Negative baseline energy (‡).** A baseline can end with fair energy ≤ 0; a % saving is then meaningless,
   so those pairs are left out of the % and the cell is marked ‡ (the caption gives how many, and E's extra
   fair energy in joules over all clean pairs); over a quarter of the pairs, the cell is not meaningful. Every
-  rising-air size-2 cell is a loss: −7.48%‡ and −63.37%†‡ against ZW, −8.81%†‡ against WO ("added", "both");
-  "both" against WO (2 of 7 pairs negative) is not meaningful, +771 J. E uses 588 to 782 J more there. The tailwind added ×2 cell against WO is −13.14%†‡ (seed 12 left out).
-- Rising 1 m/s with "both" errors: E uses on average 1037 J more than ZW and 1670 J more than WO (11
-  pairs; 4 and 5 of them have negative baseline energy, so both cells are not meaningful).
+  rising-air size-2 cell is a loss: −2061%†‡ and −338%† against ZW (single seeds with a baseline of 13 and 72 J), −8.81%†‡ against WO ("added", "both");
+  "both" against WO (2 of 7 pairs negative) is not meaningful, +771 J. E uses 588 to 771 J more there. The tailwind added ×2 cell against WO is −13.14%†‡ (seed 12 left out).
+- Rising 1 m/s with "both" errors: E uses on average 1190 J more than ZW (15 pairs) and 1670 J more than WO (11
+  pairs; 5 and 5 of them have negative baseline energy, so both cells are not meaningful).
 
 Per-cell tables (saving against ZW and against WO, with pair and failure counts): report Section 3.6 and Appendix B.
 
@@ -254,12 +258,12 @@ for (case, ck, c), e in fl.items():
 still_air {}: saving vs ZW, WO: -0.18 | -0.17
 headwind {}: saving vs ZW, WO: +6.07 | -1.40
 tailwind {}: saving vs ZW, WO: +2.10 | +0.34
-rising_uniform {}: saving vs ZW, WO: +2.82 | -10.29
-sinking_uniform {}: saving vs ZW, WO: +2.99 | -0.62
+rising_uniform {}: saving vs ZW, WO: +3.17 | -10.29
+sinking_uniform {}: saving vs ZW, WO: +2.97 | -0.62
 headwind_light {}: saving vs ZW, WO: +0.28 | -0.76
 tailwind_light {}: saving vs ZW, WO: +0.74 | +0.11
-rising_uniform {'wz': 1.0}: saving vs ZW, WO: not meaningful (energy MPC +1661 J) | not meaningful (energy MPC +2519 J)
-sinking_uniform {'wz': 1.0}: saving vs ZW, WO: +8.81 | -0.90
+rising_uniform {'wz': 1.0}: saving vs ZW, WO: not meaningful (energy MPC +1517 J) | not meaningful (energy MPC +2519 J)
+sinking_uniform {'wz': 1.0}: saving vs ZW, WO: +8.56 | -0.90
 ```
 
 **B. Q6 failures at three breach tolerances** (forecast-error flights, all nine cases).
@@ -278,8 +282,8 @@ for tol in ("0.5", "1.0", "2.0"):
 ```
 
 ```
-breach tolerance 0.5 s: {'ZW': '6 of 395', 'WO': '67 of 395', 'E': '117 of 395'}
-breach tolerance 1.0 s: {'ZW': '4 of 395', 'WO': '14 of 395', 'E': '42 of 395'}
+breach tolerance 0.5 s: {'ZW': '1 of 395', 'WO': '67 of 395', 'E': '117 of 395'}
+breach tolerance 1.0 s: {'ZW': '0 of 395', 'WO': '14 of 395', 'E': '42 of 395'}
 breach tolerance 2.0 s: {'ZW': '0 of 395', 'WO': '0 of 395', 'E': '3 of 395'}
 ```
 
