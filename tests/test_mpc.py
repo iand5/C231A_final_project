@@ -87,6 +87,19 @@ def test_zero_wind_baseline_follows_the_straight_line_to_the_goal(dz):
     assert reversals(log.u_act[:, 0], 0.01) <= 2
 
 
+def test_zero_wind_baseline_does_not_oscillate_in_strong_rising_air():
+    """A wide 3 m/s rising column: the plane cannot hold both the line and the speed (the motor is
+    off and it still climbs). It must leave the line smoothly, not swing up and down."""
+    from flightlab.wind.forecast import Bump
+    lift, goal = WindField(Bump(750.0, 200.0, 3.0)), (1500.0, 100.0)
+    mpc = BaselineZeroWindOptimized(lift, goal, U0)
+    log = Simulator(lift).run(mpc, S0, goal, u0=U0)
+    gam = np.rad2deg(log.s[:, 3])
+    assert log.reached
+    assert np.abs(gam).max() < 15.0
+    assert reversals(gam, 1.0) <= 3
+
+
 def test_wind_baselines_still_hold_the_goal_altitude():
     assert BaselineWindOptimized(WindField(), (1500.0, 150.0), U0).path == "level"
     assert BaselineZeroWindOptimized(WindField(), (1500.0, 150.0), U0).path == "line"
