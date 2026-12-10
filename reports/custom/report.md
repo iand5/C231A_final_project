@@ -72,10 +72,10 @@ The variable-η<sub>ref</sub> controllers are `ScheduledEnergyMPC` (`experiments
 | Wind | Optimum [J] | ZW | WO [J] | FO | E<sub>0.45</sub> | E<sub>flight</sub> | E<sub>replan</sub> | E<sub>replan,m</sub> | E<sub>oracle</sub> |
 |---|---|---|---|---|---|---|---|---|---|
 | front | 9643 | −2.6% | 9837 | +0.2% | +1.5% | +1.5% | +1.0% | +0.8% | +1.5% |
-| front + early lift | 5335 | −14.8% | 5902 | +0.4% | −5.9% | **+4.5%** | +2.2% | −0.7% | +4.4% |
-| front + late lift | 7924 | −5.6% | 8200 | +0.4% | +0.8% | +0.6% | +1.2% | +0.6% | **+2.1%** |
-| lift/sink street | 6490 | −18.7% | 7180 | +3.8% | +1.6% | +3.4% | +1.4% | −0.2% | **+4.1%** |
-| lee wave | 8094 | −22.5% | 9042 | **+4.5%** | −2.9% | +1.8% | +0.2% | −1.2% | +2.5% |
+| front + early lift | 5335 | −14.6% | 5902 | +0.4% | −5.9% | **+4.5%** | +2.2% | −0.7% | +4.4% |
+| front + late lift | 7924 | −5.3% | 8200 | +0.4% | +0.8% | +0.6% | +1.2% | +0.6% | **+2.1%** |
+| lift/sink street | 6490 | −15.5% | 7180 | +3.8% | +1.6% | +3.4% | +1.4% | −0.2% | **+4.1%** |
+| lee wave | 8094 | −19.5% | 9042 | **+4.5%** | −2.9% | +1.8% | +0.2% | −1.2% | +2.5% |
 
 *Table 1: Fair energy saved against WO (positive: less energy than WO). Every flight is clean.*
 
@@ -129,7 +129,7 @@ Each controller meets the same drifting errors (seeds 1–5): the forecast wind 
 
 | Controller | Fail (> 0.5 s) | Fail (> 1 s) | Fail (> 2 s) | Lowest airspeed [m/s] | Median time within 0.5 m/s of V<sub>min</sub> [s] |
 |---|---|---|---|---|---|
-| ZW | 2 / 50 | 1 | 1 | 10.89 | 0 |
+| ZW | 0 / 50 | 0 | 0 | 10.91 | 0 |
 | WO | 14 / 50 | 11 | 8 | 9.77 | 11 |
 | FO | 19 / 50 | 17 | 9 | 9.74 | 13 |
 | E<sub>0.45</sub> | 36 / 50 | 25 | 18 | 9.57 | 23 |
@@ -139,7 +139,7 @@ Each controller meets the same drifting errors (seeds 1–5): the forecast wind 
 
 *Table 3: Failed forecast-error flights (all winds, 1× and 2×) by how long a limit is broken. V<sub>min</sub> = 10.6 m/s.*
 
-149 of the 155 failed flights spend more than 0.5 s below V<sub>min</sub>; the other 6 break the goal cone or the flight-path-angle limit. The cause is where the energy MPCs fly: wherever the air rises or the wind is behind, their best speed is at or below the planning limit V<sub>min</sub> + 0.3 = 10.9 m/s, and they stay there for 13–72 s per flight even with a perfect forecast. A drifting error of a few tenths of a m/s then carries the real plane under V<sub>min</sub>. This is the tailwind result of the uniform-wind study, now in every wind with lift. With a 0.8 m/s margin the energy MPC fails no more often than WO and never goes below 10.03 m/s.
+149 of the 153 failed flights spend more than 0.5 s below V<sub>min</sub>; the other 4 break the goal cone or the flight-path-angle limit. The cause is where the energy MPCs fly: wherever the air rises or the wind is behind, their best speed is at or below the planning limit V<sub>min</sub> + 0.3 = 10.9 m/s, and they stay there for 13–72 s per flight even with a perfect forecast. A drifting error of a few tenths of a m/s then carries the real plane under V<sub>min</sub>. This is the tailwind result of the uniform-wind study, now in every wind with lift. With a 0.8 m/s margin the energy MPC fails no more often than WO and never goes below 10.03 m/s.
 
 ![Savings under forecast error](figures/forecast_errors.png)
 

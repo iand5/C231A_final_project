@@ -146,7 +146,7 @@ limit is broken for more than 0.5 s (Landon's and Eric's rule).
 
 | Controller | Fail (> 0.5 s) | Fail (> 2 s) | Lowest airspeed [m/s] | Median time near $`V_{\min}`$ [s] |
 |---|---|---|---|---|
-| ZW | 2 / 50 | 1 | 10.89 | 0 |
+| ZW | 0 / 50 | 0 | 10.91 | 0 |
 | WO | 14 / 50 | 8 | 9.77 | 11 |
 | FO | 19 / 50 | 9 | 9.74 | 13 |
 | $`E_{0.45}`$ | 36 / 50 | 18 | 9.57 | 23 |
@@ -154,8 +154,8 @@ limit is broken for more than 0.5 s (Landon's and Eric's rule).
 | $`E_{\text{replan}}`$ | 33 / 50 | 19 | 9.54 | 24 |
 | **$`E_{\text{replan,m}}`$** | **14 / 50** | **7** | **10.03** | **1** |
 
-149 of the 155 failed flights (all controllers, 1x and 2x) spend more than 0.5 s below 10.6 m/s; the
-other 6 break the goal cone or the flight-path-angle limit. The energy MPCs fly at the planning limit (10.9 m/s) wherever the air is rising
+149 of the 153 failed flights (all controllers, 1x and 2x) spend more than 0.5 s below 10.6 m/s; the
+other 4 break the goal cone or the flight-path-angle limit. The energy MPCs fly at the planning limit (10.9 m/s) wherever the air is rising
 or the wind is behind, which is most of these routes, and a drifting error of 0.3-0.5 m/s pushes the
 real plane under $`V_{\min}`$. With 0.8 m/s of margin the median time near $`V_{\min}`$ drops from 24 s to 1 s.
 
