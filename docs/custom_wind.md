@@ -74,7 +74,7 @@ sinking 0.5; `tests/test_custom.py`).
 
 | Short | Controller |
 |---|---|
-| ZW | `Baseline_zero_wind_optimized` (still-air best speed) |
+| ZW | `Baseline_zero_wind_optimized` (still-air best speed, on the straight line from start to goal) |
 | WO | `Baseline_wind_optimized` (best speed for the wind measured over the last 5 s); the main opponent |
 | FO | `Baseline_forecast_wind_optimized` (best speed for the forecast wind along the plan) |
 | $`E_{0.45}`$ | energy MPC on `main`, $`\eta_{\text{ref}}`$ = 0.45 |
@@ -146,7 +146,7 @@ limit is broken for more than 0.5 s (Landon's and Eric's rule).
 
 | Controller | Fail (> 0.5 s) | Fail (> 2 s) | Lowest airspeed [m/s] | Median time near $`V_{\min}`$ [s] |
 |---|---|---|---|---|
-| ZW | 1 / 50 | 0 | 11.05 | 0 |
+| ZW | 2 / 50 | 1 | 10.89 | 0 |
 | WO | 14 / 50 | 8 | 9.77 | 11 |
 | FO | 19 / 50 | 9 | 9.74 | 13 |
 | $`E_{0.45}`$ | 36 / 50 | 18 | 9.57 | 23 |
@@ -154,8 +154,8 @@ limit is broken for more than 0.5 s (Landon's and Eric's rule).
 | $`E_{\text{replan}}`$ | 33 / 50 | 19 | 9.54 | 24 |
 | **$`E_{\text{replan,m}}`$** | **14 / 50** | **7** | **10.03** | **1** |
 
-149 of the 154 failed flights (all controllers, 1x and 2x) spend more than 0.5 s below 10.6 m/s; the
-other 5 break the goal cone or the flight-path-angle limit. The energy MPCs fly at the planning limit (10.9 m/s) wherever the air is rising
+149 of the 155 failed flights (all controllers, 1x and 2x) spend more than 0.5 s below 10.6 m/s; the
+other 6 break the goal cone or the flight-path-angle limit. The energy MPCs fly at the planning limit (10.9 m/s) wherever the air is rising
 or the wind is behind, which is most of these routes, and a drifting error of 0.3-0.5 m/s pushes the
 real plane under $`V_{\min}`$. With 0.8 m/s of margin the median time near $`V_{\min}`$ drops from 24 s to 1 s.
 
