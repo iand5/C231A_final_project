@@ -1,4 +1,4 @@
-<!-- Section 2 of docs/model_and_mpc.md, removed 2026-12-08 for now. Paste back after Section 1 and renumber the later sections. -->
+<!-- Section 2 of docs/model_and_mpc.md, removed 2026-12-08. The whole-trip energy MPC was dropped on 2026-12-09; kept for reference. The current design is in docs/model_and_mpc.md. -->
 
 ## 2. Energy-aware MPC with the altitude-aware price
 

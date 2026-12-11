@@ -7,7 +7,11 @@ markmap:
   spacingVertical: 8
 ---
 
-# Energy MPC
+# Energy MPC (earlier design, kept for reference)
+
+## Note
+- Earlier whole-trip energy MPC, dropped on 2026-12-09
+- Current design: docs/model_and_mpc.md
 
 ## What it is for
 - Reach the goal using the least battery energy

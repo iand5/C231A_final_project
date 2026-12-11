@@ -1,5 +1,7 @@
 # Custom wind: what the energy MPC does when the wind changes along the route, and why
 
+> **Earlier stage (12/6), kept for reference.** This study uses controllers that were later dropped and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../../reports/final_report_draft.pdf).
+
 Dillon Alcouffe. ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind. 6 December 2026. Code: branch `dillon/custom` (built on `main`, f84e7e6), pull request 5.
 
 ## Summary

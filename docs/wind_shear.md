@@ -1,5 +1,7 @@
 # Wind shear: wind that grows with altitude (findings)
 
+> **Earlier stage (12/7), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../reports/final_report_draft.pdf).
+
 Ian, 12/7. Branch `ian/wind-shear`.
 
 Built on `dillon/custom` (PR #5, 24d953c) because it reuses Dillon's trip optimum and `ScheduledEnergyMPC`. No file in `flightlab/` was changed. Every number

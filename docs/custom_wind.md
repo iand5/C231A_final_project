@@ -1,5 +1,7 @@
 # Custom wind: winds that change along the route (findings)
 
+> **Earlier stage (12/6), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC with $\eta_{ref}$ and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../reports/final_report_draft.pdf).
+
 Dillon Alcouffe, 12/6. Branch `dillon/custom`, built on `main` (f84e7e6). No file in `flightlab/` was
 changed. Every number comes from `reports/custom/summary.csv` (420 closed-loop flights and 5 trip
 optima); the full tables are in [`reports/custom/tables.md`](../reports/custom/tables.md) and the full
