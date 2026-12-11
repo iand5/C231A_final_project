@@ -152,7 +152,7 @@ def fly(case_name, name, fresh=False):
             if name == "EnergyVGf":
                 k = KNOBS
                 kw.update(slope=k["c_f"], q_f=k["q_f"], e_tol=k["e_tol"], eta_window=int(k["eta_window"]),
-                          Q_e=[k["q_v"], k["q_g"]], R=er.R_SMOOTH, p_scale=k["p_scale"])
+                          Q_e=[k["q_v"], k["q_g"]], R=er.R_ENERGY, p_scale=k["p_scale"])
         mpc = cls(case.forecast, case.goal, uq, **kw)
         log = pr.PitchSimulator(case.forecast, None).run(mpc, s5, case.goal, u0=uq, t_end=600.0, r_goal=P.R_G)
         log.ctrl = mpc.log()

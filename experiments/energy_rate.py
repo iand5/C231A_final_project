@@ -45,6 +45,10 @@ GS = np.deg2rad(np.arange(-15.0, 15.001, 0.25))                # path angles sea
 ETA_WINDOW = 60                                                # 60 x 0.5 s = 30 s
 E_TOL = 0.005                                                  # tie tolerance on e [J/m]
 Q_VG = np.diag([50.0, 2000.0])                                 # weights on [V - V*, gamma - gamma*]
+# Energy MPC smoothing: R_SMOOTH with 4x the alpha weight (Bryson: 0.2 deg of alpha per step instead of
+# 0.4). With 1x it bounced along the goal-cone edge (gamma swinging -3..-12 deg every 2 s, 23 cone
+# contacts in rising air); 4x removes that at no energy cost, 16x and up react too slowly to gusts.
+R_ENERGY = R_SMOOTH * np.array([1.0, 4.0])
 
 
 CACHE = Path(__file__).resolve().parents[1] / "results" / "cache" / "power_table.npz"
@@ -130,7 +134,7 @@ class PitchEnergyVG(BaselineWindOptimized, PitchMPCBase):
         """Knobs: eta_window (samples), e_tol (tie band, J/m), Q_e (2x2 or 2 diagonal weights),
         p_scale (multiplies the Riccati end weight), and through **kw: window (wind-average
         samples) and R (smoothing weights [r_t, r_alpha])."""
-        kw.setdefault("R", R_SMOOTH)
+        kw.setdefault("R", R_ENERGY)
         self.eta_window, self._eta_hist = int(eta_window), []
         self.e_tol = float(e_tol)
         Q_e = Q_VG if Q_e is None else np.asarray(Q_e, float)

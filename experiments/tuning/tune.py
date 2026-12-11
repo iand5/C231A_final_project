@@ -54,9 +54,10 @@ T_END = 1100.0                   # long enough for a 4000 m route into a 6 m/s h
 WIND_WINDOW = 1
 DEFAULT = {"c_f": 0.03, "q_f": 2.0, "e_tol": 0.005, "eta_window": 60,
            "q_v": 50.0, "q_g": 2000.0, "p_scale": 1.0}
-# The input-smoothing weights are fixed, not tuned, and the same for both controllers (R_SMOOTH):
-# Bryson's rule r = 1/du_max^2 with du_max = 0.1 throttle per 0.5 s step and 0.4 deg of alpha per step
-# (about 0.06 g of load-factor change at cruise). The simulator can't see what chattering inputs really
+# The input-smoothing weights are fixed, not tuned (R_SMOOTH for the baselines, er.R_ENERGY for the
+# energy MPC): Bryson's rule r = 1/du_max^2 with du_max = 0.1 throttle per 0.5 s step and 0.4 deg of
+# alpha per step (about 0.06 g of load-factor change at cruise); the energy MPC uses 0.2 deg (4x r_alpha)
+# because at 0.4 deg it bounced along the goal-cone edge. The simulator can't see what chattering inputs really
 # cost (motor lag, battery resistance, wear), so tuning would only ever push R down.
 
 # Search ranges: (low, high, log scale, integer)
@@ -94,7 +95,7 @@ def fly_one(args):
             mpc = er.PitchEnergyVGFunnel(
                 case.forecast, case.goal, uq, slope=k["c_f"], q_f=k["q_f"], e_tol=k["e_tol"],
                 eta_window=int(k["eta_window"]), window=WIND_WINDOW, Q_e=[k["q_v"], k["q_g"]],
-                R=er.R_SMOOTH, p_scale=k["p_scale"])
+                R=er.R_ENERGY, p_scale=k["p_scale"])
         log = pr.PitchSimulator(case.forecast, errors).run(mpc, s5, case.goal, u0=uq, t_end=T_END, r_goal=P.R_G)
         m = metrics(log)
         bt = breach_time(log)

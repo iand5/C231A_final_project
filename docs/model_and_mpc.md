@@ -36,7 +36,7 @@ they track.
 | Path | exactly the straight line from the start to the goal (±0.5 m) | near the straight line | free inside a soft funnel that narrows toward the goal altitude |
 | Speed it aims for | still-air best-range speed $V_C$ = 12.35 m/s | best speed for the measured horizontal wind | $V^*$ that minimizes $e(V,\gamma)$ |
 | Climb angle it aims for | along the line | along the line | $\gamma^*$ that minimizes $e(V,\gamma)$ |
-| Wind it uses | none | measured $w_x$ | measured $w_x$ and $w_z$, and $\eta$ averaged over 30 s |
+| Wind it uses | none | measured $w_x$ | measured $w_x$ and $w_z$, and $\eta$ averaged over 3 s |
 
 The baseline (`PitchLineWX`) is the one to beat and the one the tuning compares against; the strict
 line is the simplest reference. All three run with `python -m experiments.main_pair --eta vgf3`
@@ -160,7 +160,8 @@ The throttle change is measured from the throttle applied at the last time step,
 starts smoothly from what the plane is doing now. The angle of attack is part of the state, so its
 change is measured between planned states. Without this term a speed-tracking MPC chattered on this
 model: in rising air its angle of attack swung between 3° and 10° every step, with the pitch rate on
-its limit 17% of the time. All controllers use the same weights.
+its limit 17% of the time. The baselines use these weights; the energy MPC uses 4 times $r_\alpha$
+(80000), see below.
 
 **Why these values, and why they are not tuned.** The weights stand in for what the model leaves out:
 the motor and propeller reach a new throttle at once, the battery has no resistance losses, and the
@@ -180,6 +181,13 @@ $r = 1/\Delta u_{max}^2$, from the largest change per step wanted in normal flig
   and battery resistance costs only about 1% of cruise power. The limit is a design choice for wear,
   noise and not relying on effects the model gets wrong: 0.1 of the range per step, so $r_t = 100$.
   The hard limit of 0.5 per step ([Section 3](#3-constraints-both-controllers)) stays for emergencies.
+- Energy MPC: $\Delta\alpha_{max}$ = 0.2° (about 0.03 $g$ per step), so $r_\alpha$ = 80000. With
+  20000 it bounced along the edge of the goal cone when its goal-slope reference ran along that edge:
+  in rising air with the goal 50 m below, $\gamma$ swung between −3° and −12° every 2 s and the plane
+  crossed the cone edge 23 times over the last 600 m. Raising $q_f$ (0.08 to 2) did not change that.
+  On 14 flights that reach the cone, 4 times $r_\alpha$ cut cone contacts from 75 to 24 with no energy
+  lost (mean saving +8.4% → +8.5%); 16 and 64 times reacted too slowly to gusts (front + lift with
+  errors: +12.0% → +4.1%). The tuning and test scores barely moved ([Section 4.3](#43-tuning)).
 
 The state-error weights read the same way: $q_V = 50$ means 0.14 m/s, and $q_\gamma = 2000$ means 1.3°.
 
@@ -256,11 +264,12 @@ outside its range, or a ground speed below 0.5 m/s are left out.
 
 ### 2.2 The exchange rate $\eta$
 
-$\eta$ is a 30 s moving average of the exchange rate at the best speed for each measured wind:
+$\eta$ is a moving average of the exchange rate at the best speed for each measured wind (30 s to
+start with; the tuning chose 3 s, $n_\eta$ = 6):
 
 ```math
 \eta = \frac{1}{n_\eta} \sum_{j=0}^{n_\eta-1} \eta^*\big(w(t - j\Delta t)\big),
-\qquad n_\eta = 60 \ (30\ \text{s})
+\qquad n_\eta = 6 \ (3\ \text{s, tuned})
 ```
 
 $\eta^*(w_x, w_z)$ is the marginal efficiency $d(TV)/dP_b$ at the speed to fly for that wind
@@ -348,20 +357,25 @@ in lift, so it gave up 1–3 points in every lift case with a level goal. Code: 
 
 **Constraints:** the shared set in [Section 3](#3-constraints-both-controllers).
 
-**Tuning knobs.** The values above are the hand-picked starting point. The seven knobs below are
-being tuned ([Section 4.3](#43-tuning)); $R$ and the arrival pull are fixed and shared with the
-baselines.
+**Tuning knobs.** The values above are the hand-picked starting point. The seven knobs below were
+tuned ([Section 4.3](#43-tuning)); the current results use the tuned values. $R$ and the arrival pull
+are fixed.
 
-| Knob | Start value | Search range | What it trades |
-|---|---|---|---|
-| $c_f$ | 0.03 | 0.015–0.08 | wider (larger) keeps more lift in mid-route; narrower starts a goal climb or descent sooner |
-| $q_f$ | 2 J/m² | 0.02–20 | how hard the funnel pushes back once outside it |
-| $\epsilon_e$ | 0.005 J/m | 0.001–0.2 | tie band: wider makes the goal slope win more often, at a small cost in $e$ |
-| $n_\eta$ | 60 (30 s) | 6–240 | how slowly $\eta$ follows the wind |
-| $q_V,\ q_\gamma$ ($Q_e$) | 50, 2000 | 2–200, 500–8000 | how tightly $V^*$ and $\gamma^*$ are tracked |
-| $k$ (scale on $P_e$) | 1 | 0.1–3 | the end weight is the Riccati solution for $[V, \gamma]$ ([Section 2.4](#24-tracking-and-end-cost)) on the earlier $\alpha$-input model, so it is only roughly sized for the pitch-rate model; $k\,P_e$ resizes it |
-| $r_t,\ r_\alpha$ ($R$) | 100, 20000 | fixed | [Section 1.7](#17-smooth-inputs) |
-| wind window $n$ | 1 (no averaging) | fixed | [Section 1.3](#13-the-wind-it-measures) |
+| Knob | Start value | Tuned (run 2, trial 150) | Search range | What it trades |
+|---|---|---|---|---|
+| $c_f$ | 0.03 | 0.046 | 0.015–0.08 | wider (larger) keeps more lift in mid-route; narrower starts a goal climb or descent sooner |
+| $q_f$ | 2 J/m² | 0.080 J/m² | 0.02–20 | how hard the funnel pushes back once outside it |
+| $\epsilon_e$ | 0.005 J/m | 0.188 J/m | 0.001–0.2 | tie band: wider makes the goal slope win more often, at a small cost in $e$ |
+| $n_\eta$ | 60 (30 s) | 6 (3 s) | 6–240 | how slowly $\eta$ follows the wind |
+| $q_V,\ q_\gamma$ ($Q_e$) | 50, 2000 | 68.9, 1169 | 2–200, 500–8000 | how tightly $V^*$ and $\gamma^*$ are tracked |
+| $k$ (scale on $P_e$) | 1 | 2.11 | 0.1–3 | the end weight is the Riccati solution for $[V, \gamma]$ ([Section 2.4](#24-tracking-and-end-cost)) on the earlier $\alpha$-input model, so it is only roughly sized for the pitch-rate model; $k\,P_e$ resizes it |
+| $r_t,\ r_\alpha$ ($R$) | 100, 80000 | fixed | fixed | [Section 1.7](#17-smooth-inputs) (4 times the baselines' $r_\alpha$) |
+| wind window $n$ | 1 (no averaging) | fixed | fixed | [Section 1.3](#13-the-wind-it-measures) |
+
+The tuned values: a very weak funnel, a tie band wide enough that the controller aims at the goal slope
+whenever that costs less than about 4% more per meter, and $\eta$ that follows the wind within 3 s.
+$\epsilon_e$ and $n_\eta$ ended at the edges of their ranges; $n_\eta$ matters least (2% of the
+variation across trials, against 30% for $q_V$ and 19% for $q_f$).
 
 **Known quirk.** When the numerator of $e$ is negative (strong rising air: the plane gains more than it
 spends), a smaller ground speed makes $e$ more negative, so the minimum moves to the slowest allowed
@@ -469,42 +483,43 @@ goal at the start altitude (and, before the tuning, also 50 m above and below it
 
 ```bash
 C="still_air headwind tailwind rising_air sinking_air shear_head6 shear_tail6 custom_front custom_front_lift custom_front_late custom_street custom_wave mixed"
-GOAL_R=1 KNOBS=results/tuning/trial67_center.json python -m experiments.main_pair --eta vgf3 $C
+GOAL_R=1 KNOBS=results/tuning/best_knobs.json python -m experiments.main_pair --eta vgf3 $C
 ```
 
 `GOAL_R` sets the goal radius, `GOAL_DZ` moves the goal up or down, and `KNOBS` flies the energy MPC
 with a saved knob set (both baselines then use the instantaneous wind, as in the tuning). `--eta vgf3`
 flies all three controllers; `--eta vgf` only the baseline and the energy MPC. Results go to
-`results/main_goal1_<knobs>/` (videos `<case>_vgf3.mp4`, charts, `summary_vgf3.csv`). The runner uses
+`results/main_goal1_<knobs>/`, here `results/main_goal1_best_knobs/` (videos `<case>_vgf3.mp4`,
+charts `<case>_vgf3_flight.png`, `summary_vgf3.csv`). The runner uses
 10 worker processes (`MAX_WORKERS` to change); one batch of 13 cases takes about 4 minutes with videos.
 
 ### 4.2 Current results (2026-12-11)
 
 Fair-energy saving against the strict line (positive = uses less), goal at the start altitude, with
-the best knobs of the first tuning run (trial 67, before the arrival pull, the new tie-break and the
-fixed $R$ were added; a second tuning run is under way). All 39 flights reached the 1 m goal with no
-limit breached.
+the tuned knobs (run 2, trial 150) and $r_\alpha$ = 80000 for the energy MPC. All 39 flights reached
+the 1 m goal with no limit breached.
 
 | Case | Strict line [J] | Baseline | Energy MPC | Trip optimum |
 |---|---|---|---|---|
 | still air | 7655 | 0.0% | 0.0% | 0.0% |
-| headwind 6 | 14888 | +7.3% | +7.4% | +7.7% |
+| headwind 6 | 14888 | +7.3% | +7.3% | +7.7% |
 | tailwind 8 | 4647 | +1.7% | +1.7% | +1.9% |
-| thermal | 5102 | +27.4% | +38.1% | +43.2% |
-| downdraft | 12826 | +1.1% | +11.4% | +12.0% |
-| shear head 6 | 14888 | +7.3% | +7.2% | +24.2% |
-| shear tail 6 | 5152 | +1.2% | +1.2% | +2.9% |
-| front | 10158 | +2.7% | +2.8% | +4.4% |
-| front + lift at 1100 m | 8868 | +6.6% | +7.0% | +9.9% |
+| thermal | 5102 | +27.4% | +38.3% | +43.2% |
+| downdraft | 12826 | +1.1% | +11.3% | +12.0% |
+| shear head 6 | 14888 | +7.3% | +6.6% | +24.2% |
+| shear tail 6 | 5152 | +1.2% | +1.1% | +2.9% |
+| front | 10158 | +2.7% | +2.7% | +4.4% |
+| front + lift at 1100 m | 8868 | +6.6% | +6.9% | +9.9% |
 | front + lift at 500 m | 7367 | +4.3% | +22.1% | +26.7% |
-| street | 9267 | +11.5% | +24.8% | +28.9% |
-| lee wave | 11723 | +10.1% | +24.3% | +29.7% |
-| mixed | 7905 | +4.1% | +21.0% | +25.1% |
+| street | 9267 | +11.5% | +23.7% | +28.9% |
+| lee wave | 11723 | +10.1% | +23.6% | +29.7% |
+| mixed | 7905 | +4.1% | +20.9% | +25.1% |
 
-Against the baseline the energy MPC saves 10–19% wherever there is vertical wind (thermal +14.7%,
-downdraft +10.4%, front + lift +18.6%, street +15.0%, wave +15.8%, mixed +17.7%) and ties within 0.4%
-elsewhere. It gets 70–85% of the trip optimum's saving except in the headwind shear, where the optimum
-saves 18% by changing altitude far more than a 10 s window can see.
+Against the baseline the energy MPC saves 10–19% wherever there is vertical wind (thermal +15.0%,
+downdraft +10.3%, front + lift +18.6%, street +13.8%, wave +15.0%, mixed +17.6%) and ties within 0.8%
+elsewhere (worst: shear head 6, −0.8%). It gets 70–93% of the trip optimum's saving over the baseline
+except in the headwind shear, where the optimum saves 18% by changing altitude far more than a 10 s
+window can see. Videos and charts: `results/main_goal1_best_knobs/` ([Section 4.1](#41-main-cases)).
 
 **Other controllers in the code** (not the main comparison)
 
@@ -558,11 +573,29 @@ python -m experiments.tuning.tune score --set test --knobs best
 | Run | Setup | Best (trial) | Tuning set mean / worst | Test set mean / median |
 |---|---|---|---|---|
 | 1 (80 trials, 2026-12-10) | 43 flights, no forecast errors, $R$ tuned, old tie-break | trial 67 | +7.7% / −10.9% | +3.6% / +0.1% |
-| 2 (160 trials, started 2026-12-11) | 49 flights, fixed $R$, arrival pull, conservative scoring, new tie-break, wider ranges, seeded with the start values and trial 67 | running | | |
+| 2 (160 trials, 2026-12-11) | 49 flights, fixed $R$, arrival pull, conservative scoring, new tie-break, wider ranges, seeded with the start values and trial 67 | trial 150 | +8.8% / −1.9% | +4.7% / +1.3% |
+| 2, re-scored with $r_\alpha$ = 80000 | same knobs | trial 150 | +8.8% / −2.1% | +4.7% / +1.4% |
 
 Run 1's numbers are re-scored under the current rules. It gained much more on the tuning set than on
 the test set (start values: +5.4% and +3.1%), so it partly fit the tuning flights; that and the throttle
 chatter from its low $r_t$ led to the changes in run 2.
+
+Run 2 found most of its gain early (best $J$ −0.081 by trial 20, −0.087 at trial 150) and its ten best
+trials are nearly identical, so the optimum is a broad plateau. On the test set it beats both earlier
+knob sets, mainly on the worst flight:
+
+| Knobs (test set, 69 flights) | Mean | Median | Worst | Losses > 1% | Not clean |
+|---|---|---|---|---|---|
+| start values | +3.3% | +0.3% | −12.3% | 13 | 0 |
+| run 1, trial 67 | +4.5% | +1.3% | −13.1% | 11 | 1 |
+| run 2, trial 150 | +4.7% | +1.3% | −5.8% | 12 | 2 |
+| run 2, trial 150, $r_\alpha$ = 80000 | +4.7% | +1.4% | −5.9% | 11 | 2 |
+
+The weakest flights are still air and rising air with forecast errors and the goal 50 m off (−2% to
+−6%). The two unclean test flights spend 0.6–0.66 s outside the goal cone (limit 0.5 s; 1.64 s before
+$r_\alpha$ was raised), and one tuning flight (mixed, seed 12) 0.76 s. Trial 150 was tuned with
+$r_\alpha$ = 20000; a run 3 with 80000 could shift the other knobs slightly. The tuned knobs are in
+`results/tuning/best_knobs.json`.
 
 <details>
 <summary><b>Dropped: whole-trip energy MPC (tried until 2026-12-09)</b></summary>
@@ -915,12 +948,12 @@ Three areas. Within this project we may only do the first part of the first one.
 | $\Delta t$, $N$ | 0.5 s, 20 (5 RK4 substeps of 0.1 s per step) |
 | Actuator lag | none (pitch-rate limit instead) |
 | Goal cone slope $c$, $V_{min}$ back-off | 0.1, 0.3 m/s |
-| $r_t,\ r_\alpha$ (all MPCs) | 100, 20000 J per unit change squared (Bryson's rule, [Section 1.7](#17-smooth-inputs)) |
+| $r_t,\ r_\alpha$ | 100, 20000 (baselines); 100, 80000 (energy MPC) J per unit change squared (Bryson's rule, [Section 1.7](#17-smooth-inputs)) |
 | $Q$ on $[z - z_{line}, V - V_{ref}, \gamma - \gamma_{line}]$ (baseline) | 0.2, 50, 2000 J per unit error squared |
-| $Q_e$ on $[V - V^*, \gamma - \gamma^*]$ (energy MPC) | 50, 2000 J per unit error squared |
-| Wind average, $\eta$ average (energy MPC) | none (instantaneous), 30 s |
+| $Q_e$ on $[V - V^*, \gamma - \gamma^*]$ (energy MPC) | 68.9, 1169 J per unit error squared (tuned; start 50, 2000), end weight 2.11 $P_e$ |
+| Wind average, $\eta$ average (energy MPC) | none (instantaneous), 3 s (tuned; start 30 s) |
 | Arrival pull (all) | 50 on altitude within about 15 m of the goal; 20 on speed and on climb rate within about 40 m |
-| Tie band $\epsilon_e$, funnel slope $c_f$, funnel weight $q_f$ (energy MPC) | 0.005 J/m, 0.03, 2 J/m² |
+| Tie band $\epsilon_e$, funnel slope $c_f$, funnel weight $q_f$ (energy MPC) | 0.188 J/m, 0.046, 0.080 J/m² (tuned; start 0.005, 0.03, 2) |
 
 **Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
 
@@ -941,8 +974,8 @@ Three areas. Within this project we may only do the first part of the first one.
 - The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
   MPC step) and feels the true wind, so the MPC's forecast model (0.1 s substeps, forecast wind) is not
   an exact copy of it.
-- All controllers share the model, limits, goal cone, $R$, arrival pull, measured wind, solver settings
-  and start; they differ in what they track (the line at $V_C$, the line at $V_{ref}(\bar w_x)$, or $V^*$
+- All controllers share the model, limits, goal cone, $r_t$, arrival pull, measured wind, solver
+  settings and start (the energy MPC has 4 times the baselines' $r_\alpha$); they differ in what they track (the line at $V_C$, the line at $V_{ref}(\bar w_x)$, or $V^*$
   and $\gamma^*$ inside the soft goal funnel).
 - $R$ is set from physical limits by Bryson's rule, not tuned ([Section 1.7](#17-smooth-inputs)); the
   baseline's $Q$ dates from 2026-12-01 on the earlier model. The energy MPC's own knobs are tuned on a
