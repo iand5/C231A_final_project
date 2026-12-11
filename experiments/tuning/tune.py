@@ -1,6 +1,6 @@
 """
-Tune the energy MPC (experiments.energy_rate.PitchEnergyVGFunnel) against the line baseline
-(PitchLineWX) on the flights in experiments/tuning/cases.py. Goal radius 1 m throughout.
+Tune the energy MPC (experiments.energy_rate.PitchEnergyVGFunnel) against the line-following MPC
+(PitchLineZWArrive: the straight start-to-goal line at the still-air cruise speed V_C) on the flights in experiments/tuning/cases.py. Goal radius 1 m throughout.
 
     python -m experiments.tuning.tune score                       # current knobs on the tuning set
     python -m experiments.tuning.tune score --set test             # ... on the test set
@@ -8,7 +8,7 @@ Tune the energy MPC (experiments.energy_rate.PitchEnergyVGFunnel) against the li
     python -m experiments.tuning.tune optimize --trials 80         # Bayesian optimization (Optuna TPE)
 
 Objective (lower is better), over the flights of a set, with s_i the fair-energy saving against the
-line baseline (positive = energy MPC uses less):
+line-following MPC (positive = energy MPC uses less):
     J = -mean(s_i) + LOSS_WEIGHT * mean(max(-s_i, 0)) + FAIL_WEIGHT * (fraction of flights not clean)
 "clean" = reached the 1 m goal and spent at most 0.5 s outside a limit or the goal cone.
 
@@ -23,7 +23,9 @@ Both controllers are also pulled softly toward level flight at V_C at the goal (
 arrival_ok is reported, not required.
 A flight that never reaches the goal (crash, or passes the goal) counts as s_i = -1.
 
-The baseline flights are flown once and cached in results/tuning/baseline_<set>.json. The study is
+The baseline flights are flown once and cached in results/tuning/baseline_zero_<set>.json (until
+2026-12-11 the baseline was PitchLineWX, the line at the best speed for the horizontal wind, cached in
+baseline_<set>.json; kind "line" still flies it). The study is
 kept in results/tuning/study.db, so an interrupted run resumes; the best knobs go to
 results/tuning/best_knobs.json and each scored run to results/tuning/score_<set>_<knobs>.csv.
 """
@@ -122,9 +124,12 @@ def _workers():
     return int(os.environ.get("MAX_WORKERS", "10"))   # 10 by default: leave cores for other programs
 
 
-def baseline(pool, which, kind="line"):
-    """Baseline results for a set, flown once and cached: kind "line" (best speed for the horizontal
-    wind, the one the objective uses) or "zero" (straight line at V_C, ignoring the wind; reported only)."""
+BASELINE = "zero"    # the line-following MPC the objective compares against
+
+
+def baseline(pool, which, kind=BASELINE):
+    """Baseline results for a set, flown once and cached: kind "zero" (straight line at V_C, ignoring
+    the wind; the one the objective uses) or "line" (best speed for the horizontal wind; old baseline)."""
     from experiments.tuning.cases import SETS
     path = OUT / (f"baseline_{which}.json" if kind == "line" else f"baseline_{kind}_{which}.json")
     have = json.loads(path.read_text()) if path.exists() else {}
@@ -170,30 +175,19 @@ def cmd_score(a):
     knobs = load_knobs(a.knobs)
     with Pool(_workers()) as pool:
         base = baseline(pool, a.set)
-        zero = baseline(pool, a.set, "zero")
         t0 = time.perf_counter()
         J, summ, rows = evaluate(pool, a.set, knobs, base)
-    sz, lz = [], []
-    for r in rows:
-        z = zero[r["flight"]]["fair energy [J]"]
-        r["zero-wind fair energy [J]"], r["zero-wind clean"] = z, zero[r["flight"]]["clean"]
-        r["saving vs zero-wind"] = (z - r["fair energy [J]"]) / z if r["reached"] else -1.0
-        r["line saving vs zero-wind"] = (z - r["line fair energy [J]"]) / z
-        sz.append(r["saving vs zero-wind"]), lz.append(r["line saving vs zero-wind"])
-    summ.update({"mean saving vs zero-wind": float(np.mean(sz)), "median saving vs zero-wind": float(np.median(sz)),
-                 "line mean saving vs zero-wind": float(np.mean(lz)),
-                 "zero-wind not clean": int(sum(not zero[f]["clean"] for f in zero))})
+    summ["line not clean"] = int(sum(not base[f]["clean"] for f in base))
     name = a.knobs if a.knobs in ("default", "best") else "custom"
     path = OUT / f"score_{a.set}_{name}.csv"
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    print(f"\n{'flight':26s} {'zero [J]':>9s} {'line [J]':>9s} {'energy [J]':>10s} {'saving':>8s} "
-          f"{'vs zero':>8s}  clean")
+    print(f"\n{'flight':26s} {'line [J]':>9s} {'energy [J]':>10s} {'saving':>8s}  clean")
     for r in rows:
-        print(f"{r['flight']:26s} {r['zero-wind fair energy [J]']:9.0f} {r['line fair energy [J]']:9.0f} "
-              f"{r['fair energy [J]']:10.0f} {100 * r['saving']:+7.1f}% {100 * r['saving vs zero-wind']:+7.1f}%  {r['clean']}")
+        print(f"{r['flight']:26s} {r['line fair energy [J]']:9.0f} {r['fair energy [J]']:10.0f} "
+              f"{100 * r['saving']:+7.1f}%  {r['clean']}")
     print("\nknobs:", json.dumps(knobs))
     print(json.dumps(summ, indent=1))
     print(f"{len(rows)} flights in {time.perf_counter() - t0:.0f} s; table in {path}")

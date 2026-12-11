@@ -59,7 +59,7 @@ LABEL = {"WO": "WO baseline", "Energy": "Energy MPC (altitude-aware price)",
          "EnergyR": "Energy MPC (ratio cost, eta once per flight)",
          "WOq": "WO baseline (pitch-rate input)",
          "EnergyRq": "Energy MPC (ratio cost, pitch-rate input)",
-         "ZWline": "Baseline: line at zero-wind cruise speed",
+         "ZWline": "Line MPC: straight line at cruise speed",
          "WOline": "Wind-optimized MPC: line at speed to fly",
          "WXline": "Line at best speed for horizontal wind",
          "EnergyVG": "Energy MPC: V and gamma from e(V, gamma)",
@@ -71,7 +71,7 @@ COLORS = {"WO baseline": "#1baf7a", "Energy MPC (altitude-aware price)": "#eda10
           "Energy MPC (ratio cost, eta once per flight)": "#4a3aa7",
           "WO baseline (pitch-rate input)": "#1baf7a",
           "Energy MPC (ratio cost, pitch-rate input)": "#4a3aa7",
-          "Baseline: line at zero-wind cruise speed": "#1baf7a",
+          "Line MPC: straight line at cruise speed": "#2a78d6",
           "Wind-optimized MPC: line at speed to fly": "#1baf7a",
           "Line at best speed for horizontal wind": "#2a78d6",
           "Energy MPC: V and gamma from e(V, gamma)": "#e34948",
@@ -81,7 +81,8 @@ COLORS = {"WO baseline": "#1baf7a", "Energy MPC (altitude-aware price)": "#eda10
 SUFFIX = {"Energy": "", "EnergyF": "_etaF", "EnergyR": "_ratio", "EnergyRq": "_pitch", "WOline": "_line", "EnergyVG": "_vg", "EnergyVGg": "_vgg", "EnergyVGz": "_vgz", "EnergyVGf": "_vgf"}
 # --eta mode -> (baseline, energy controller)
 MODES = {"fixed": ("WO", "Energy"), "flight": ("WO", "EnergyF"), "ratio": ("WO", "EnergyR"),
-         "pitch": ("WOq", "EnergyRq"), "line": ("ZWline", "WOline"), "vg": ("WXline", "EnergyVG"), "vgg": ("WXline", "EnergyVGg"), "vgz": ("WXline", "EnergyVGz"), "vgf": ("WXline", "EnergyVGf"), "vgf3": ("WXline", "EnergyVGf")}
+         "pitch": ("WOq", "EnergyRq"), "line": ("ZWline", "WOline"), "vg": ("WXline", "EnergyVG"), "vgg": ("WXline", "EnergyVGg"), "vgz": ("WXline", "EnergyVGz"), "vgf": ("WXline", "EnergyVGf"), "vgf3": ("WXline", "EnergyVGf"),
+         "final": ("ZWline", "EnergyVGf")}      # the project's comparison: line MPC vs energy MPC
 PITCH = ("WOq", "EnergyRq", "ZWline", "WOline", "WXline", "EnergyVG", "EnergyVGg", "EnergyVGz", "EnergyVGf")      # experiments/pitch_rate.py: pitch state, pitch-rate input, no lag
 OPT_LABEL = "trip optimum (least energy possible)"
 ETA_REF = 0.45
@@ -222,7 +223,7 @@ EXTRA = {"vgf3": ("ZWline",)}
 
 
 def suffix_of(mode):
-    return "_" + mode if mode in EXTRA else SUFFIX[MODES[mode][1]]
+    return "_" + mode if (mode in EXTRA or mode == "final") else SUFFIX[MODES[mode][1]]
 
 
 def one(args):
