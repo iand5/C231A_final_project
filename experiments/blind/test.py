@@ -32,10 +32,9 @@ from . import winds
 ROOT = Path(__file__).resolve().parents[2]
 OUT, RUNS = ROOT / "reports" / "blind", ROOT / "results" / "blind" / "runs"
 CONTROLLERS = ("trained", "untrained", "forecast", "WO")
-LABEL = {"optimum": "Optimal route", "trained": "No forecast, trained",
-         "untrained": "No forecast, untrained", "forecast": "Energy MPC with forecast"}
-COLOR = {"Optimal route": "#0b0b0b", "No forecast, trained": "#2a78d6",
-         "No forecast, untrained": "#e87ba4", "Energy MPC with forecast": "#eb6834"}
+LABEL = {"optimum": "Optimal route (reference, not flown)", "trained": "MPC, no forecast, trained",
+         "untrained": "MPC, no forecast, untrained", "forecast": "MPC with full wind forecast"}
+COLOR = {LABEL["trained"]: "#2a78d6", LABEL["untrained"]: "#e87ba4", LABEL["forecast"]: "#eb6834"}
 
 
 def theta():
@@ -71,7 +70,8 @@ def _animate(sc):
     o = winds.optimum(sc)
     logs = {LABEL[c]: flight(sc, c) for c in ("trained", "untrained", "forecast")}
     title = sc["name"] if "pieces" not in sc else f"{sc['name']}: {winds.describe(sc)}"
-    case = SimpleNamespace(forecast=winds.field(sc), description=title + ".")
+    title += ".   All three are MPCs re-planning every 0.5 s; training only set 5 numbers in the blue one\n"
+    case = SimpleNamespace(forecast=winds.field(sc), description=title)
     out = OUT / "animations" / f"{sc['name']}.mp4"
     animate(logs, case, out, speed=8.0, fps=15, dpi=90, colors=COLOR, wind_label="vertical wind [m/s]",
             reference={LABEL["optimum"]: (o["s"][:, 0], o["s"][:, 1])})
