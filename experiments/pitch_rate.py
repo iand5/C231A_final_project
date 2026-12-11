@@ -28,7 +28,9 @@ import casadi as ca
 import numpy as np
 
 from flightlab.model import params as P
-from flightlab.model.dynamics import make_rhs
+import os
+
+from flightlab.model.dynamics import f as f4, make_rhs
 from flightlab.mpc.baseline import BaselineWindOptimized, BaselineZeroWindOptimized
 from flightlab.mpc.common import IPOPT_OPTIONS, R_SMOOTH, V_BACKOFF, MPCBase, smooth_pos
 from flightlab.simulator import Log, Simulator
@@ -66,6 +68,29 @@ def make_rk4_step5(field, dt=P.DT, substeps=SUBSTEPS):
     return ca.Function("f_d5", [s, u], [x])
 
 
+def make_rk4_step5_w(dt=P.DT, substeps=SUBSTEPS):
+    """(s5, u, w) -> s5_next with a uniform wind w = [w_x, w_z] held over the step (no wind field)."""
+    s, u, w = ca.SX.sym("s", 5), ca.SX.sym("u", 2), ca.SX.sym("w", 2)
+    z2 = ca.DM.zeros(2)
+
+    def rhs(x):
+        return ca.vertcat(f4(x[0:4], ca.vertcat(u[0], x[4] - x[3]), w, z2), u[1])
+    h, x = dt / substeps, s
+    for _ in range(substeps):
+        k1 = rhs(x)
+        k2 = rhs(x + h / 2 * k1)
+        k3 = rhs(x + h / 2 * k2)
+        k4 = rhs(x + h * k3)
+        x = x + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return ca.Function("f_d5w", [s, u, w], [x])
+
+
+# What the MPC's prediction model knows about the wind:
+#   "measured"  only the wind measured at the plane now, held constant over the horizon (default)
+#   "forecast"  the forecast wind map along the predicted path (the earlier setup)
+PREDICT_WIND = os.environ.get("PREDICT_WIND", "measured")
+
+
 def start(s0_4, u0_alpha):
     """5-state start and the first input [delta_t, 0] from a trim state and trim input."""
     s5 = np.append(np.asarray(s0_4, float), u0_alpha[1] + s0_4[3])
@@ -80,7 +105,13 @@ class PitchMPCBase(MPCBase):
                  soft_limits=True, slack_weight=1e4, ipopt_options=None):
         self.forecast, self.goal = forecast, (float(goal[0]), float(goal[1]))
         self.N, self.dt = N, dt
-        self.F = make_rk4_step5(forecast, dt)
+        self.predict_wind = PREDICT_WIND
+        if self.predict_wind == "measured":
+            Fw = make_rk4_step5_w(dt)
+            self._w_model = np.zeros(2)
+            self.F = lambda s, u: Fw(s, u, self._w_model)
+        else:
+            self.F = make_rk4_step5(forecast, dt)
         self.u_prev = np.asarray(u_prev, float)
         self.plan_S = self.plan_U = None
         self.rows = []
@@ -91,8 +122,13 @@ class PitchMPCBase(MPCBase):
         self.S, self.U, self.p_s0, self.p_uprev = S, U, s0, up
 
         opti.subject_to(S[:, 0] == s0)
-        for k in range(N):
-            opti.subject_to(S[:, k + 1] == self.F(S[:, k], U[:, k]))
+        if self.predict_wind == "measured":
+            self.p_w = opti.parameter(2)
+            for k in range(N):
+                opti.subject_to(S[:, k + 1] == Fw(S[:, k], U[:, k], self.p_w))
+        else:
+            for k in range(N):
+                opti.subject_to(S[:, k + 1] == self.F(S[:, k], U[:, k]))
         opti.subject_to(opti.bounded(P.DT_MIN, U[0, :], P.DT_MAX))
         opti.subject_to(opti.bounded(-Q_MAX, U[1, :], Q_MAX))
         dT = ca.horzcat(U[0, 0] - up[0], U[0, 1:] - U[0, :-1])
@@ -138,6 +174,10 @@ class PitchMPCBase(MPCBase):
     def __call__(self, t, s):
         s = np.asarray(s, float)
         opti = self.opti
+        if self.predict_wind == "measured":
+            wm = getattr(self, "_w_meas", None)
+            self._w_model = np.mean(wm, axis=0) if wm else np.zeros(2)
+            opti.set_value(self.p_w, self._w_model)
         S0, U0 = self._initial_guess(s)
         if not np.all(np.isfinite(S0)):                     # shifted plan blew up: hold level
             U0 = np.tile(np.array([self.u_prev[0], 0.0])[:, None], (1, self.N))

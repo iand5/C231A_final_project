@@ -219,8 +219,7 @@ e(V,\gamma) = \frac{\overbrace{P_b(V,\gamma)}^{\text{battery power}} \;-\; \over
 **The wind it measures.** Every 0.5 s the controller reads the wind at the plane, as an autopilot does
 from GPS ground velocity minus air velocity, and uses that reading as it is: $\bar w = w(t)$. The
 simulator gives an exact reading (no sensor noise or turbulence yet), so averaging would only add a
-delay; with a noisy sensor this becomes a filter, ideally a Kalman filter
-([Section 10](#10-possible-improvements-after-the-current-design-is-tested)). It does not use the
+delay; with a noisy sensor this becomes a filter, ideally a Kalman filter. It does not use the
 forecast for its references; only the prediction model does.
 
 The numerator is battery power minus the battery power the height gained is worth. Height comes from
@@ -862,32 +861,6 @@ compiled CasADi call). It differs from the plan only in the wind:
 it feels the true wind (forecast with errors). The pitch-rate limit replaces the angle-of-attack lag
 used before ($\tau_\alpha$ = 0.3 s, with a throttle lag $\tau_t$ = 0.2 s); the code for that earlier
 setup is still in `flightlab.Simulator`.
-
----
-
-## 10. Possible improvements (after the current design is tested)
-
-Three areas. Within this project we may only do the first part of the first one.
-
-1. **Wind estimator** (the controller no longer knows the wind field).
-   - *Estimate and predict from measurements* (our stretch goal). Measure the wind as the ground
-     velocity minus the air velocity. Filter out the measurement noise (for example with a Kalman filter)
-     and track both the wind and how fast it is changing. Use that to predict the wind over the horizon.
-     This is the course's disturbance-estimation idea. Compare three versions of the energy MPC: true
-     wind (best possible), estimated wind, and no wind.
-   - *Use knowledge of ground features* (further stretch). Predict wind from terrain, for example rising
-     air over a ridge. To avoid cheating off our own simple wind model, the true wind would then have
-     to come from a fluids (CFD) simulation.
-2. **Two layers.**
-   - A slow planner chooses the route: speed and altitude over the whole trip.
-   - A fast controller follows it with body-rate commands.
-   - This keeps the plane in feasible flight, and lets the fast layer use more complex, realistic
-     dynamics. It is the structure of our capstone.
-3. **More accurate model.**
-   - Full 6-DOF (six degrees of freedom) rigid-body dynamics: pitch, roll and yaw motion with real
-     moments, instead of setting the pitch rate directly.
-   - Full 3D kinematics instead of the vertical plane: heading and sideways position, so the plane can
-     turn and route around wind.
 
 ---
 

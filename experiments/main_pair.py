@@ -53,6 +53,9 @@ if os.environ.get("KNOBS"):
     import json as _json
     KNOBS = _json.loads(Path(os.environ["KNOBS"]).read_text())["knobs"]
     OUT = OUT.with_name(OUT.name + "_" + Path(os.environ["KNOBS"]).stem)
+# OUT_SUFFIX=<text>: append to the results folder name (e.g. to keep runs with another setup apart)
+if os.environ.get("OUT_SUFFIX"):
+    OUT = OUT.with_name(OUT.name + "_" + os.environ["OUT_SUFFIX"])
 CASES = ("still_air", "headwind", "tailwind", "rising_air", "sinking_air")
 LABEL = {"WO": "WO baseline", "Energy": "Energy MPC (altitude-aware price)",
          "EnergyF": "Energy MPC (eta once per flight)",
