@@ -74,6 +74,7 @@ def plot_run(logs, case=None, out=None):
     axs[1].axhline(P.V_MIN, ls=":", color=MUTED, lw=1)
     axs[1].annotate("V_min", (0, P.V_MIN), xytext=(2, -12), textcoords="offset points", color=MUTED, fontsize=9)
 
+    ends = []                                       # (fair energy, x) at the end of each flight
     for i, (name, log) in enumerate(logs.items()):
         c, x = color(name, i), log.s[:, 0]
         kw = dict(color=c, lw=2, label=name)
@@ -84,8 +85,7 @@ def plot_run(logs, case=None, out=None):
         axs[4].plot(x[1:], log.P_b[1:], **kw)
         fe = fair_energy_curve(log) / 1e3
         axs[5].plot(x, fe, **kw)
-        axs[5].annotate(f"{fe[-1]:.1f} kJ", (x[-1], fe[-1]), xytext=(4, 0), textcoords="offset points",
-                        color=INK, fontsize=9, va="center")
+        ends.append((fe[-1], x[-1]))
         axs[6].plot(x, log.w[:, 0], **kw)
         axs[7].plot(x, log.w[:, 1], **kw)
         c_log = log.ctrl
@@ -96,6 +96,14 @@ def plot_run(logs, case=None, out=None):
             if "lambda" in c_log:
                 axs[8].plot(x[k], c_log["lambda"], **kw)
             axs[9].plot(x[k], 1e3 * np.asarray(c_log["solve_time"]), color=c, lw=1, label=name)
+    # end labels, nudged apart so they don't overlap
+    span = max(e for e, _ in ends) - min(0.0, min(e for e, _ in ends)) or 1.0
+    placed = []
+    for e, xe in sorted(ends):
+        y = max(e, placed[-1] + 0.06 * span) if placed else e
+        placed.append(y)
+        axs[5].annotate(f"{e:.1f} kJ", (xe, e), xytext=(xe + 0.01 * goal[0], y), textcoords="data",
+                        color=INK, fontsize=9, va="center", annotation_clip=False)
     axs[8].axhline(P.LAMBDA_0, ls=":", color=MUTED, lw=1)
     axs[8].annotate("still-air best range", (0, P.LAMBDA_0), xytext=(2, 4), textcoords="offset points",
                     color=MUTED, fontsize=9)

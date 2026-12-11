@@ -75,7 +75,7 @@ air velocity, filter out the noise (for example with a Kalman filter), track how
 and predict it over the horizon. This is the course's disturbance-estimation idea. Compare three
 versions of the energy MPC: true wind (best possible), estimated wind, and no wind. Further
 improvements (terrain-aware wind, two layers, a 6-DOF model) are listed in
-[docs/model_and_mpc.md](docs/model_and_mpc.md#6-possible-improvements-after-the-current-design-is-tested).
+[docs/model_and_mpc.md](docs/model_and_mpc.md#10-possible-improvements-after-the-current-design-is-tested).
 
 ## 7. Milestones
 
