@@ -20,8 +20,9 @@ from flightlab.model import params as P
 from .plots import INK, MUTED, _style, color, fair_energy_curve
 
 
-def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15, dpi=90):
-    """speed: simulated seconds per real second. Returns the output path."""
+def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15, dpi=90, colors=None,
+            wind_label="forecast vertical wind [m/s]"):
+    """speed: simulated seconds per real second. colors: optional {name: color}. Returns the output path."""
     import matplotlib.pyplot as plt
     from matplotlib import animation
     from matplotlib.markers import MarkerStyle
@@ -53,7 +54,7 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
         pc = ax.pcolormesh(xs, zs, WZ, cmap="BrBG", vmin=-lim, vmax=lim, alpha=0.35, shading="auto",
                            rasterized=True)
         cb = fig.colorbar(pc, ax=ax, pad=0.01, fraction=0.03)
-        cb.set_label("forecast vertical wind [m/s]", color=MUTED, fontsize=9)
+        cb.set_label(wind_label, color=MUTED, fontsize=9)
         cb.ax.tick_params(labelsize=8, colors=MUTED)
         if np.abs(WX).max() > 0.1:
             sx, sz = slice(None, None, 22), slice(None, None, 16)
@@ -81,7 +82,7 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
 
     art = {}
     for i, n in enumerate(names):
-        c = color(n, i)
+        c = (colors or {}).get(n) or color(n, i)
         art[n] = dict(
             trail=ax.plot([], [], color=c, lw=2, label=n)[0],
             plan=ax.plot([], [], color=c, lw=1.2, ls="--")[0],
