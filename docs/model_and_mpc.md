@@ -8,17 +8,16 @@ Code in [`flightlab/`](../flightlab), [`experiments/pitch_rate.py`](../experimen
 
 Can an MPC that chooses both its airspeed and its climb angle from the battery energy per meter
 (counting height gained or lost) reach a goal point using less battery energy than one that holds a
-straight line from the start to the goal at the best still-air cruise speed, even when the wind
-forecast is wrong?
+straight line from the start to the goal at the best still-air cruise speed, when neither knows the
+wind ahead and only measures the wind where the plane is?
 
 ```mermaid
 flowchart LR
-    F["Wind forecast"] --> MPC["MPC<br/>(line MPC<br/>or energy MPC)"]
-    F --> ACT["Actual wind =<br/>forecast with errors"]
+    F["Wind field<br/>(not given to the MPC)"] --> ACT["Actual wind =<br/>field with errors"]
     ERR["Slowly drifting<br/>scale and added errors"] --> ACT
     ACT --> SIM["Plane<br/>simulation"]
-    MPC -- "inputs u" ----> SIM
-    SIM -- "state s" ----> MPC
+    MPC["MPC<br/>(line MPC<br/>or energy MPC)"] -- "inputs u" ----> SIM
+    SIM -- "state s and wind<br/>measured at the plane" ----> MPC
     SIM --> CMP["Compare energy,<br/>time, limits"]
 ```
 
@@ -162,11 +161,12 @@ $r = 1/\Delta u_{max}^2$, from the largest change per step wanted in normal flig
   The hard limit of 0.5 per step ([Section 3](#3-constraints-both-controllers)) stays for emergencies.
 - Energy MPC: $\Delta\alpha_{max}$ = 0.2° (about 0.03 $g$ per step), so $r_\alpha$ = 80000. With
   20000 it bounced along the edge of the goal cone when its goal-slope reference ran along that edge:
-  in rising air with the goal 50 m below, $\gamma$ swung between −3° and −12° every 2 s and the plane
-  crossed the cone edge 23 times over the last 600 m. Raising $q_f$ (0.08 to 2) did not change that.
-  On 14 flights that reach the cone, 4 times $r_\alpha$ cut cone contacts from 75 to 24 with no energy
-  lost (mean energy unchanged within 0.2 points); 16 and 64 times reacted too slowly to gusts (front + lift with
-  errors: +12.0% → +4.1%). The tuning and test scores barely moved ([Section 4.3](#43-tuning)).
+  in rising air with the goal 50 m below, $\gamma$ swung between about −2° and −11° every 1.3 s and the
+  plane touched the cone edge 33 times over the last 600 m. Raising $q_f$ (0.08 to 2) did not change
+  that. On 14 flights that reach the cone, 4 times $r_\alpha$ cut cone touches from 98 to 30 (33 to 2 on
+  that flight) with no energy lost (mean saving +20.3% → +20.4%), and the worst cone breach from 5.0 to
+  3.0 s; 16 and 64 times reacted too slowly to gusts (mean saving +20.0% and +18.3%, front + lift with
+  noise down to +15.9%). Numbers with the measured-wind prediction (2026-12-11).
 
 **Constraints:** the shared set in [Section 3](#3-constraints-both-controllers).
 
@@ -219,8 +219,8 @@ e(V,\gamma) = \frac{\overbrace{P_b(V,\gamma)}^{\text{battery power}} \;-\; \over
 **The wind it measures.** Every 0.5 s the controller reads the wind at the plane, as an autopilot does
 from GPS ground velocity minus air velocity, and uses that reading as it is: $\bar w = w(t)$. The
 simulator gives an exact reading (no sensor noise or turbulence yet), so averaging would only add a
-delay; with a noisy sensor this becomes a filter, ideally a Kalman filter. It does not use the
-forecast for its references; only the prediction model does.
+delay; with a noisy sensor this becomes a filter, ideally a Kalman filter. Neither controller is
+given the wind field: both the references and the prediction model use only this reading.
 
 The numerator is battery power minus the battery power the height gained is worth. Height comes from
 the plane climbing through the air ($V\sin\gamma$) and from the air itself rising ($\bar w_z$). $\gamma$
@@ -395,7 +395,7 @@ sinks only about 1 m/s with the motor off at $V_C$, so in lift stronger than tha
 to the goal by diving and arriving fast (17–21 m/s in the strongest cases). A strict requirement (tried
 2026-12-11) made line-following MPCs miss the goal in strong lift, so the altitude weight is the largest and
 reaching the goal always comes first. The altitude term also aims the plan at the goal's center, not
-the edge of the goal cone, so a forecast error in the last seconds does not carry the plane past a 1 m
+the edge of the goal cone, so a wind error in the last seconds does not carry the plane past a 1 m
 goal (it did once, by 2 cm, before this term).
 
 ---
@@ -437,7 +437,7 @@ is drawn as a reference.
 
 ### 4.1 Main cases
 
-Thirteen wind cases on a 1500 m route with a **1 m goal radius** and a perfect forecast, flown with the
+Thirteen wind cases on a 1500 m route with a **1 m goal radius** and no wind errors, flown with the
 goal at the start altitude (and, before the tuning, also 50 m above and below it):
 
 | Case | Wind |
@@ -466,29 +466,33 @@ charts `<case>_final_flight.png`, `summary_final.csv`). The runner uses
 ### 4.2 Current results (2026-12-11)
 
 Fair-energy saving against the line MPC (positive = uses less), goal at the start altitude, with run 2's
-tuned knobs and $r_\alpha$ = 80000 for the energy MPC. All 26 flights reached the 1 m goal with no
+tuned knobs and $r_\alpha$ = 80000 for the energy MPC. Both MPCs predict with the wind measured at the
+plane only (the wind field is not given to them). All 26 flights reached the 1 m goal with no
 limit breached.
 
 | Case | Line MPC [J] | Energy MPC | Trip optimum | Share of the optimum's saving |
 |---|---|---|---|---|
-| still air | 7655 | 0.0% | 0.0% | - |
+| still air | 7655 | 0.0% | +0.0% | - |
 | headwind 6 | 14888 | +7.3% | +7.7% | 95% |
-| tailwind 8 | 4647 | +1.7% | +1.9% | 89% |
-| thermal | 5102 | +38.3% | +43.2% | 89% |
-| downdraft | 12826 | +11.3% | +12.0% | 94% |
+| tailwind 8 | 4647 | +1.7% | +1.9% | 91% |
+| thermal | 5211 | +39.5% | +44.4% | 89% |
+| downdraft | 12835 | +11.4% | +12.1% | 94% |
 | shear head 6 | 14888 | +6.6% | +24.2% | 27% |
 | shear tail 6 | 5152 | +1.1% | +2.9% | 38% |
-| front | 10158 | +2.7% | +4.4% | 61% |
-| front + lift at 1100 m | 8868 | +6.9% | +9.9% | 70% |
-| front + lift at 500 m | 7367 | +22.1% | +26.7% | 83% |
-| street | 9267 | +23.7% | +28.9% | 82% |
-| lee wave | 11723 | +23.6% | +29.7% | 79% |
-| mixed | 7905 | +20.9% | +25.1% | 83% |
+| front | 10139 | +2.7% | +4.3% | 62% |
+| front + lift at 1100 m | 8947 | +7.7% | +10.7% | 72% |
+| front + lift at 500 m | 7410 | +22.7% | +27.2% | 83% |
+| street | 9460 | +25.5% | +30.4% | 84% |
+| lee wave | 11927 | +25.0% | +30.9% | 81% |
+| mixed | 7952 | +21.6% | +25.5% | 85% |
 
-The energy MPC saves 11–38% wherever there is vertical wind early enough to use (thermal, downdraft,
+The energy MPC saves 11–40% wherever there is vertical wind early enough to use (thermal, downdraft,
 front + lift at 500 m, street, wave, mixed), 2–7% in steady or changing horizontal wind (it flies the
-speed to fly for the measured wind instead of $V_C$), and ties in still air. It gets 79–94% of the trip
-optimum's saving in those vertical-wind cases. It gets least in wind that changes with height: in the
+speed to fly for the measured wind instead of $V_C$), and ties in still air. It gets 81–94% of the trip
+optimum's saving in those vertical-wind cases. Compared with the earlier setup, where both MPCs
+predicted with the wind field, the energy MPC flies almost the same (within 0.4% of its energy); the
+line MPC uses up to 2% more in rising air, since it no longer sees the lift coming, so the savings rose
+by up to 1.9 points (`results/main_goal1_best_knobs_forecast_model/` has the earlier flights). It gets least in wind that changes with height: in the
 headwind shear the optimum saves 24% by descending into weaker wind far earlier than a 10 s window can
 see. Videos and charts: `results/main_goal1_best_knobs/` ([Section 4.1](#41-main-cases)).
 
@@ -511,14 +515,14 @@ of knobs better than a genetic algorithm or gradients. Code:
 [`experiments/tuning/`](../experiments/tuning).
 
 **Flight sets** ([`cases.py`](../experiments/tuning/cases.py)). Each flight is `case|dz|seed|L`: wind
-case, goal height relative to the start, forecast-error seed (`-` for a perfect forecast) and route
+case, goal height relative to the start, wind-error seed (`-` for no wind errors) and route
 length (wind features stretched with the route). For a goal below the start the plane starts higher
 and the goal is at 100 m, so nothing comes near the 20 m floor.
 
 | Set | Flights | What is in it |
 |---|---|---|
-| tuning | 49 | the 1500 m cases with vertical wind or a goal ±50 m off, thermal strength, position and goal-height variants, 8 flights on 750 m and 3000 m routes (goal slopes about 3% and 6%), and 6 flights with forecast errors (seeds 11–16) |
-| test | 69 | 30 random winds on random routes (720–3740 m, goal slope within ±6%, up to ±120 m), 33 tuning flights with forecast errors (seeds 1–3), and 6 level-goal flights with no vertical wind |
+| tuning | 49 | the 1500 m cases with vertical wind or a goal ±50 m off, thermal strength, position and goal-height variants, 8 flights on 750 m and 3000 m routes (goal slopes about 3% and 6%), and 6 flights with wind errors (seeds 11–16) |
+| test | 69 | 30 random winds on random routes (720–3740 m, goal slope within ±6%, up to ±120 m), 33 tuning flights with wind errors (seeds 1–3), and 6 level-goal flights with no vertical wind |
 
 The test set is never used for tuning; it checks that the knobs carry over.
 
@@ -546,9 +550,9 @@ objective compares it with the line MPC. All numbers below are savings against t
 
 | Run | Setup | Best (trial) |
 |---|---|---|
-| 1 (80 trials, 2026-12-10) | 43 flights, no forecast errors, $R$ tuned, old tie-break | trial 67 |
+| 1 (80 trials, 2026-12-10) | 43 flights, no wind errors, $R$ tuned, old tie-break | trial 67 |
 | 2 (160 trials, 2026-12-11) | 49 flights, fixed $R$, arrival pull, conservative scoring, new tie-break, wider ranges, seeded with the start values and trial 67 | trial 150 |
-| 3 (160 trials, running) | as run 2, objective against the line MPC, $r_\alpha$ = 80000, seeded with trial 150 and the start values | |
+| 3 (160 trials, running) | as run 2, objective against the line MPC, $r_\alpha$ = 80000, both MPCs predicting with the measured wind only, seeded with trial 150 and the start values | |
 
 Run 2 found most of its gain early and its ten best trials are nearly identical, so the optimum is a
 broad plateau. Scored against the line MPC:
@@ -558,14 +562,20 @@ broad plateau. Scored against the line MPC:
 | start values ($r_\alpha$ = 20000) | | +11.0% / +7.5% / −5.6% | 3 | 0 |
 | run 1, trial 67 ($r_\alpha$ = 20000) | | +11.8% / +7.9% / −5.6% | 3 | 1 |
 | run 2, trial 150 ($r_\alpha$ = 80000) | +18.7% / +18.4% / −1.5% | +11.9% / +8.0% / −5.2% | 3 | 2 |
+| run 2, trial 150, measured-wind prediction | +19.3% / +19.2% / −1.3% | +12.5% / +8.4% / −5.2% | 3 | 2 |
 
-On the test set the energy MPC saves +10.6% on the 30 random winds (up to +74%), +14.7% on the 33
-flights with forecast errors, and +3.1% on the 6 level-goal flights with horizontal wind only. The
-three losses are all still air with forecast errors and the goal 50 m above or below (−1% to −5%):
+The rows above the last used the earlier setup, where both MPCs predicted with the wind field
+(`results/tuning/forecast_model/` has those baseline caches). The last row and the text below use the
+current setup.
+
+On the test set the energy MPC saves +10.7% on the 30 random winds (up to +73%), +15.8% on the 33
+flights with wind errors, and +3.1% on the 6 level-goal flights with horizontal wind only. The
+three losses are all still air with wind errors and the goal 50 m above or below (−1% to −5%):
 with nothing to gain from the wind, the energy MPC likely loses on how it splits the climb or descent
-when the wind differs from the forecast. The two
-unclean test flights spend 0.60–0.66 s outside the goal cone (limit 0.5 s). The line MPC itself is not
-clean on 2 tuning flights and 1 test flight. The tuned knobs are in `results/tuning/best_knobs.json`.
+when the wind is noisy. The two unclean test flights are `custom_front_lift|-50|2` and `|3` (lift with
+the goal 50 m below), 0.7 s and 3.0 s outside the goal cone (limit 0.5 s); with the forecast in the
+prediction they were 0.6–0.7 s. The line MPC itself is not clean on 2 tuning flights and 2 test
+flights. The tuned knobs are in `results/tuning/best_knobs.json`.
 
 <details>
 <summary><b>Dropped: whole-trip energy MPC (tried until 2026-12-09)</b></summary>
@@ -646,28 +656,29 @@ The 20°/s limit is a chosen value, not a measured X8 figure: it is far below th
 X8 simulation studies (200°/s) and above the rates the controllers normally use (99% of the time under
 8°/s for $\alpha$ on the earlier model).
 
-**Wind: a forecast plus two drifting errors**
+**Wind: a field plus two drifting errors**
 
 | Symbol | Meaning | Units |
 |---|---|---|
-| $w_{f,x}(x, z),\ w_{f,z}(x, z)$ | wind forecast given to the controller (horizontal, vertical); fixed in time | m/s |
-| $\varepsilon_x(t),\ \varepsilon_z(t)$ | scale error: the forecast wind is too strong (positive) or too weak (negative) by this fraction | - |
-| $e_x(t),\ e_z(t)$ | added error: wind the forecast missed entirely | m/s |
+| $w_{f,x}(x, z),\ w_{f,z}(x, z)$ | the case's wind field (horizontal, vertical), fixed in time; called the forecast in the code, but **not given to the controllers** | m/s |
+| $\varepsilon_x(t),\ \varepsilon_z(t)$ | scale error: the wind is stronger (positive) or weaker (negative) than the field by this fraction | - |
+| $e_x(t),\ e_z(t)$ | added error: wind that is not in the field at all | m/s |
 | $q$ | any one of the four errors $\varepsilon_x,\ \varepsilon_z,\ e_x,\ e_z$ | |
 | $\sigma_q$ | typical size of error $q$ (its standard deviation) | as $q$ |
 | $\tau$ | how long an error persists before it changes (correlation time) | s |
 | $n_k$ | fresh random draw each step (standard normal) | - |
 
-The actual wind is the forecast, scaled by the scale error, plus the added error:
+The actual wind is the field, scaled by the scale error, plus the added error:
 
 ```math
-w_x = \underbrace{(1 + \varepsilon_x)}_{\text{scale error}}\ \underbrace{w_{f,x}(x, z)}_{\text{forecast}} + \underbrace{e_x}_{\text{added error}},
+w_x = \underbrace{(1 + \varepsilon_x)}_{\text{scale error}}\ \underbrace{w_{f,x}(x, z)}_{\text{field}} + \underbrace{e_x}_{\text{added error}},
 \qquad
 w_z = (1 + \varepsilon_z)\ w_{f,z}(x, z) + e_z
 ```
 
-The scale error makes the forecast wrong in **size** (a headwind 20% stronger than forecast); the added
-error makes it wrong in **shape** (a gust or rising air where none was forecast). Each of the four errors
+The errors act as slowly drifting noise on top of the case's wind: the scale error changes its
+**size** (a headwind 20% stronger), the added error its **shape** (a gust or rising air where the field
+has none). Each of the four errors
 drifts slowly and independently: each step it keeps most of its old value and gets a small random kick.
 
 ```math
@@ -680,10 +691,12 @@ constant bias. Each error starts at a random value of typical size $\sigma_q$ (a
 and is linearly interpolated between steps. The errors depend on time only and come from a fixed random
 seed, so both controllers meet exactly the same errors.
 
-The controller predicts with the forecast $w_f$ only; the simulation flies the plane through the actual
-wind $w$.
+The simulation flies the plane through the actual wind $w$. The controllers never see $w_f$: each
+step they measure $w$ at the plane and predict the next 10 s with that wind held constant
+(`PREDICT_WIND=measured`, the default in `experiments/pitch_rate.py`; `PREDICT_WIND=forecast` gives the
+earlier setup, where the prediction used $w_f$ along the predicted path).
 
-**The forecast** is a sum of pieces, so each test case (and each teammate) can build its own field:
+**The wind field** is a sum of pieces, so each test case (and each teammate) can build its own field:
 
 | Piece | What it describes |
 |---|---|
@@ -696,13 +709,14 @@ wind $w$.
 Every piece must be smooth (no kinks, if-statements or table lookups), because the solver follows
 derivatives along the predicted path. Initial strength is strong for the X8: headwind up to 6 m/s, tailwind
 up to about 8 m/s (cruise is 12.4 m/s) and vertical bumps up to about 3 m/s. The headwind is kept at 6 m/s
-so that, with 2σ forecast errors, it stays below the 10.6 m/s minimum airspeed. Rising air above 0.83 m/s, the X8's
+so that, with 2σ wind errors, it stays below the 10.6 m/s minimum airspeed. Rising air above 0.83 m/s, the X8's
 slowest glide sink rate, lets it climb with the motor off.
 
 When the wind the plane feels changes, its airspeed and climb angle change with it: $a_{w,V}$ and
 $a_{w,\gamma}$ are that effect along and across the flight path. The wind the plane feels changes for two
-reasons: it flies into a different part of the forecast, and the errors drift. The simulation includes
-both; the controller predicts only the first, from the forecast. Both are zero for steady, uniform wind.
+reasons: it flies into a different part of the field, and the errors drift. The simulation includes
+both; the controller predicts neither, since it holds the measured wind constant over the horizon.
+Both are zero for steady, uniform wind.
 
 **Simplifications** (chosen to keep the model small):
 - No pitch moment dynamics: the pitch rate is set directly, as if the plane's own pitch control could
@@ -854,11 +868,11 @@ stays accurate at 0.5 s, and it is what our capstone's NMPC uses.
 
 ## 9. Simulated plane vs. MPC model
 
-The MPCs plan with the 5-state model above and the forecast wind. The simulated plane uses the same
+The MPCs plan with the 5-state model above and the wind measured at the plane, held constant. The simulated plane uses the same
 model with **no actuator lag**: the throttle and pitch rate it is given act at once and are held for
 each 0.5 s step, integrated with fine RK4 substeps (0.02 s; the 25 substeps of one step are a single
 compiled CasADi call). It differs from the plan only in the wind:
-it feels the true wind (forecast with errors). The pitch-rate limit replaces the angle-of-attack lag
+it feels the true wind (the field with errors), which changes along the path. The pitch-rate limit replaces the angle-of-attack lag
 used before ($\tau_\alpha$ = 0.3 s, with a throttle lag $\tau_t$ = 0.2 s); the code for that earlier
 setup is still in `flightlab.Simulator`.
 
@@ -885,7 +899,7 @@ setup is still in `flightlab.Simulator`.
 | Pitch rate $q$ | $\pm 20^\circ$/s |
 | Throttle change | 0.5 per step |
 | $r_G$ | 20 m by default; 1 m in the current tests and the tuning |
-| Forecast strength | headwind 6 m/s, tailwind up to about 8 m/s, vertical up to about 3 m/s |
+| Wind strength | headwind 6 m/s, tailwind up to about 8 m/s, vertical up to about 3 m/s |
 | $\sigma_q$ for scale errors $\varepsilon_x,\ \varepsilon_z$ | 0.2 (20%) each (to be swept) |
 | $\sigma_q$ for added errors $e_x,\ e_z$ | 0.5 m/s horizontal, 0.3 m/s vertical (to be swept) |
 | $\tau$ (all errors) | 30 s (to be swept) |
@@ -916,7 +930,7 @@ setup is still in `flightlab.Simulator`.
 - $J_{terminal}$ with $P$ from LQR plays the role of the cost-to-go in the course's receding-horizon
   theory.
 - The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
-  MPC step) and feels the true wind, so the MPC's forecast model (0.1 s substeps, forecast wind) is not
+  MPC step) and feels the true wind, so the MPC's model (0.1 s substeps, measured wind held constant) is not
   an exact copy of it.
 - Both controllers share the model, limits, goal cone, $r_t$, arrival pull, solver settings and start
   (the energy MPC has 4 times the line MPC's $r_\alpha$); they differ in what they track (the line at
