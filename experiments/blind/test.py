@@ -14,7 +14,7 @@ random validation winds. Each is flown by:
 and compared with the optimal route (trip optimum).
 
 Writes reports/blind/test_summary.csv, reports/blind/tables.md and reports/blind/animations/<wind>.mp4
-(side view: optimal route and the three MPCs flying it, fair energy below). Flights are cached in
+(side view: the optimal route as a fixed line and the three MPCs flying, fair energy below). Flights are cached in
 results/blind/runs/.
 """
 import argparse
@@ -64,29 +64,17 @@ def _row(args):
     return {"group": group, "wind": sc["name"], "controller": ctrl, **s}
 
 
-def optimum_log(sc):
-    """The trip optimum as a Log, so the animation can fly it next to the controllers."""
-    from flightlab.simulator import Log
-    o = winds.optimum(sc)
-    n = len(o["t"])
-    u = np.vstack([o["u"], o["u"][-1:]])
-    Pb = np.append(o["P_b"], o["P_b"][-1])
-    E = np.concatenate([[0.0], np.cumsum(o["P_b"] * np.diff(o["t"]))])
-    E *= float(o["E_b"]) / E[-1] if E[-1] > 0 else 1.0
-    return Log(o["t"], o["s"], u, u, np.zeros((n, 2)), np.zeros((n, 4)), Pb, E,
-               goal=winds.goal(sc), end="goal")
-
-
 def _animate(sc):
     import matplotlib
     matplotlib.use("Agg")
     from analysis.animate import animate
-    logs = {LABEL["optimum"]: optimum_log(sc)}
-    logs.update({LABEL[c]: flight(sc, c) for c in ("trained", "untrained", "forecast")})
+    o = winds.optimum(sc)
+    logs = {LABEL[c]: flight(sc, c) for c in ("trained", "untrained", "forecast")}
     title = sc["name"] if "pieces" not in sc else f"{sc['name']}: {winds.describe(sc)}"
     case = SimpleNamespace(forecast=winds.field(sc), description=title + ".")
     out = OUT / "animations" / f"{sc['name']}.mp4"
-    animate(logs, case, out, speed=8.0, fps=15, dpi=90, colors=COLOR, wind_label="vertical wind [m/s]")
+    animate(logs, case, out, speed=8.0, fps=15, dpi=90, colors=COLOR, wind_label="vertical wind [m/s]",
+            reference={LABEL["optimum"]: (o["s"][:, 0], o["s"][:, 1])})
     return str(out)
 
 

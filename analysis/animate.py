@@ -21,8 +21,9 @@ from .plots import INK, MUTED, _style, color, fair_energy_curve
 
 
 def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15, dpi=90, colors=None,
-            wind_label="forecast vertical wind [m/s]"):
-    """speed: simulated seconds per real second. colors: optional {name: color}. Returns the output path."""
+            wind_label="forecast vertical wind [m/s]", reference=None):
+    """speed: simulated seconds per real second. colors: optional {name: color}. reference: optional
+    {label: (x, z)} paths drawn whole from the first frame (not flown). Returns the output path."""
     import matplotlib.pyplot as plt
     from matplotlib import animation
     from matplotlib.markers import MarkerStyle
@@ -36,7 +37,9 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
     frames = np.arange(0.0, t_max + 1e-9, speed / fps)
     frames = np.append(frames, [t_max] * int(fps))            # hold the last frame for 1 s
 
-    zs_all = np.concatenate([l.s[:, 1] for l in logs.values()] + [[goal[1]]])
+    reference = reference or {}
+    zs_all = np.concatenate([l.s[:, 1] for l in logs.values()] + [np.asarray(z) for _, z in reference.values()]
+                            + [[goal[1]]])
     z_lo, z_hi = zs_all.min() - 25, zs_all.max() + 25
     x_lo, x_hi = -20, goal[0] + 60
 
@@ -80,6 +83,8 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
     ax_e.set_xlabel("Time [s]")
     ax_e.set_ylabel("Fair energy used [kJ]")
 
+    for lab, (xr, zr) in reference.items():
+        ax.plot(xr, zr, color=INK, lw=1.8, label=lab, zorder=3)
     art = {}
     for i, n in enumerate(names):
         c = (colors or {}).get(n) or color(n, i)
