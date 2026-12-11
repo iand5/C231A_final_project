@@ -23,7 +23,7 @@ Controllers (short names used in the tables):
     Eoracle  energy MPC with eta_ref = the median marginal efficiency of the trip optimum (needs the
              true wind in advance: an upper bound, perfect-forecast group only)
 
-Flights are cached in results/custom/runs/ (not in git). The table goes to reports/custom/summary.csv.
+Flights are cached in results/custom/runs/ (not in git). The table goes to reports/archive/custom/summary.csv.
 A flight is clean if it reaches the goal and breaks no limit for more than 0.5 s (same rule as
 Landon's and Eric's studies). Fair energy is priced at 0.45 for every flight.
 """
@@ -38,7 +38,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "results" / "custom" / "runs"
-OUT = ROOT / "reports" / "custom"
+OUT = ROOT / "reports" / "archive" / "custom"
 Z0 = 100.0
 BREACH_TOL = 0.5          # [s]
 CONE_TOL = 1.0            # [m] the goal cone is a soft limit; the lagged plane sits up to ~0.6 m out

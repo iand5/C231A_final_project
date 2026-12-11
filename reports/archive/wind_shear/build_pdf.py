@@ -1,11 +1,11 @@
 """
-Build report.pdf in this folder from report.md (edit the Markdown, not the PDF).
+Build report.pdf in this folder from docs/archive/wind_shear.md (edit the Markdown, not the PDF).
 
     pip install markdown                      # once
-    python reports/custom/build_pdf.py
+    python reports/archive/wind_shear/build_pdf.py
 
-Printed with headless Google Chrome (or Edge) and styled by pdf.css, as in Landon's
-reports/rising_sinking_air/build_pdfs.py. The figures come from `python -m experiments.custom.figures`.
+Dillon's reports/custom/build_pdf.py, pointed at the case doc. Printed with headless Google Chrome (or
+Edge) and styled by pdf.css. The figures come from `python -m experiments.shear.figures`.
 """
 import re
 import shutil
@@ -30,14 +30,15 @@ def browser():
 
 def report_html():
     import markdown
-    text = (HERE / "report.md").read_text(encoding="utf-8")
+    text = (HERE.parents[2] / "docs" / "archive" / "wind_shear.md").read_text(encoding="utf-8")
+    text = text.replace("../../reports/archive/wind_shear/", "")
     title, rest = text.split("\n", 1)
     byline, rest = rest.strip().split("\n", 1)
     body = markdown.markdown(rest, extensions=["tables", "fenced_code", "sane_lists"])
     body = re.sub(r'<a href="[^"]*">(.*?)</a>', r"\1", body)
     body = re.sub(r"<p><em>((?:Table|Figure) \d)", r'<p class="cap"><em>\1', body)    # captions
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Custom wind: report</title>
+<html lang="en"><head><meta charset="utf-8"><title>Wind shear: report</title>
 <link rel="stylesheet" href="pdf.css"></head>
 <body class="report">
 <h1>{title.lstrip('# ')}</h1>
@@ -53,7 +54,7 @@ def main():
     pdf = HERE / "report.pdf"
     subprocess.run([browser(), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", html.as_uri()], check=True, capture_output=True)
-    html.unlink()                                   # generated: the source is report.md
+    html.unlink()                                   # generated: the source is docs/archive/wind_shear.md
     print("wrote", pdf)
 
 

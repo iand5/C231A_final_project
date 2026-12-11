@@ -1,12 +1,12 @@
 # Wind shear: wind that grows with altitude (findings)
 
-> **Earlier stage (12/7), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../reports/final_report_draft.pdf).
+> **Earlier stage (12/7), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../model_and_mpc.md) and the report [reports/final_report.pdf](../../reports/final_report.pdf).
 
 Ian, 12/7. Branch `ian/wind-shear`.
 
 Built on `dillon/custom` (PR #5, 24d953c) because it reuses Dillon's trip optimum and `ScheduledEnergyMPC`. No file in `flightlab/` was changed. Every number
-comes from `reports/wind_shear/summary.csv` (228 closed-loop flights and 6 trip optima); the full
-tables are in [`reports/wind_shear/tables.md`](../reports/wind_shear/tables.md).
+comes from `reports/archive/wind_shear/summary.csv` (228 closed-loop flights and 6 trip optima); the full
+tables are in [`reports/archive/wind_shear/tables.md`](../../reports/archive/wind_shear/tables.md).
 
 ## TL;DR
 
@@ -59,7 +59,7 @@ energy MPC find that, and how much is it worth?
 - For the video: the headwind-shear path figure is the clearest picture of "plan beyond the window"
   that we have.
 
-![Paths](../reports/wind_shear/figures/paths.png)
+![Paths](../../reports/archive/wind_shear/figures/paths.png)
 
 *Figure 1. Altitude (top) and airspeed (bottom) with a perfect forecast, 4 m/s at 100 m. Right axis:
 the wind speed at that altitude. Headwind (right): the optimum (dashed) dives into the weaker wind;
@@ -119,7 +119,7 @@ hold 100 m, where the forecast and the measured wind agree.*
 | head4 | 62 / 44 / 100 | 127 / 99 / 151 | 112 / 99 / 124 | 52 / 30 / 100 |
 | head6 | 54 / 30 / 100 | 139 / 98 / 171 | 116 / 97 / 130 | 51 / 27 / 100 |
 
-![Savings](../reports/wind_shear/figures/savings.png)
+![Savings](../../reports/archive/wind_shear/figures/savings.png)
 
 *Figure 2. Fair energy saved against WO, perfect forecast (FO is 0 everywhere).*
 
@@ -151,7 +151,7 @@ The window cost is `E_used - E_credit + lambda * d_N` with `E_credit = (E_N - E_
   of battery. The cost, a stronger headwind for the rest of the trip, comes after the window. In a
   tailwind shear, diving raises the airspeed, so it sinks.
 
-![eta_ref](../reports/wind_shear/figures/eta_ref.png)
+![eta_ref](../../reports/archive/wind_shear/figures/eta_ref.png)
 
 *Figure 3. Fixed `eta_ref` sweep (orange). A high `eta_ref` makes it dive: right in the headwind,
 wrong in the tailwind. The value matched to the wind (star, diamond) is in the bad region in the
@@ -202,7 +202,7 @@ size, 5 seeds, in tail4 and head4. Savings are paired against WO with the same s
 WO itself is clean in 5/5, 4/5, 5/5 and 2/5 of these. The spread is wide (Ealt in head4 at 1x: -3.3
 to +9.5%).
 
-![Errors](../reports/wind_shear/figures/errors.png)
+![Errors](../../reports/archive/wind_shear/figures/errors.png)
 
 *Figure 4. Each dot is one seed; hollow = not clean.*
 

@@ -64,152 +64,210 @@ are scored on battery energy corrected for the height and speed they arrive with
 %---------------------------------------------------------------------------%
 \section{Aircraft and Wind Model}\label{sec:model}
 %---------------------------------------------------------------------------%
-We model the Skywalker X8 ($m = \SI{3.364}{kg}$, wing area $S = \SI{0.75}{m^2}$) as a point mass
-moving in a vertical plane, using aerodynamic and propeller data from wind-tunnel and flight
-tests~\cite{gryte2018,reinhardt2022,coates2019}. The state and input are
+We model the Skywalker X8 as a point mass moving in a vertical plane, using aerodynamic and propeller
+data from wind-tunnel and flight tests~\cite{gryte2018,reinhardt2022,coates2019}. The state and input
+are
 \begin{equation}
-s = [x,\ z,\ V,\ \gamma,\ \theta]^\top, \qquad u = [\delta_t,\ q]^\top.
+s = [x,\ z,\ V,\ \gamma,\ \theta]^\top, \qquad u = [\delta_t,\ q]^\top,
 \end{equation}
-Here $x$ is distance, $z$ altitude, $V$ airspeed, $\gamma$ the climb (flight-path) angle and
-$\theta$ the pitch angle. The inputs are throttle $\delta_t\in[0,1]$ and pitch rate $q$, limited to
-\SI{20}{\degree/s}. The angle of attack is $\alpha = \theta-\gamma$. With wind $w = [w_x, w_z]$
-(tailwind and rising air positive), the equations of motion are
+where $x$ is distance, $z$ altitude, $V$ airspeed, $\gamma$ the climb angle, $\theta$ the pitch
+angle, $\delta_t\in[0,1]$ the throttle and $q$ the pitch rate. The angle of attack is
+$\alpha = \theta-\gamma$. With wind $w = [w_x, w_z]$ (tailwind and rising air positive):
 \begin{align}
 \dot x &= V\cos\gamma + w_x, \qquad \dot z = V\sin\gamma + w_z,\\
 \dot V &= \frac{T\cos\alpha - D}{m} - g\sin\gamma - a_{w,V},\\
 \dot\gamma &= \frac{T\sin\alpha + L}{mV} - \frac{g\cos\gamma}{V} - \frac{a_{w,\gamma}}{V},
-\qquad \dot\theta = q.
+\qquad \dot\theta = q,
 \end{align}
-The terms $a_{w,V}$ and $a_{w,\gamma}$ account for the wind changing along the flight path. Lift $L$
-and drag $D$ use standard coefficients that depend on $\alpha$; thrust $T$ comes from a momentum model
-of the propeller. The battery power is the propeller's output power divided by an assumed overall
-efficiency of 0.6. In still air the most efficient cruise speed is $V_C = \SI{12.35}{m/s}$, which
-uses \SI{5.11}{J} per meter.
+where $a_{w,V}$ and $a_{w,\gamma}$ are the along- and across-path parts of the change in the wind the
+aircraft feels. Lift and drag are
+\begin{equation}
+\begin{aligned}
+L &= \tfrac12\rho V^2 S\,C_L, & C_L &= C_{L0}+C_{L\alpha}\alpha,\\
+D &= \tfrac12\rho V^2 S\,C_D, & C_D &= C_{D0}+C_{D\alpha}\alpha+C_{D\alpha^2}\alpha^2 .
+\end{aligned}
+\end{equation}
+The propeller is a momentum model, and the battery power is its output power over a lumped
+efficiency $\eta_0$:
+\begin{equation}
+\begin{aligned}
+T &= \rho S_p\eta_p V_d(V_d - V), \qquad V_d = V+\delta_t(k_m-V),\\
+P_b &= \frac{1}{\eta_0}\Big(TV + \tfrac12 T(V_d - V)\Big).
+\end{aligned}
+\end{equation}
+In still air the best-range speed is $V_C = \SI{12.35}{m/s}$.
 
 \textbf{Wind and noise.} Each case has a smooth wind field $w_f(x,z)$ built from simple pieces:
-uniform wind, columns of rising or sinking air, wind that changes with height (shear), and weather
-fronts. On some flights we add noise, so the aircraft flies through
+uniform wind, columns of rising or sinking air, shear and fronts. On some flights we add noise:
 \begin{equation}
 w_i = (1+\varepsilon_i)\,w_{f,i}(x,z) + e_i, \qquad i\in\{x,z\},
 \end{equation}
-where $\varepsilon_i$ scales the field (typically $\pm20\%$) and $e_i$ adds an offset (typically
-\SI{0.5}{m/s} horizontally and \SI{0.3}{m/s} vertically). Both drift slowly over about \SI{30}{s}.
-The two controllers meet the same noise on each flight. \emph{Neither controller is given the wind
-field}: every step each measures the wind at the aircraft (in practice, GPS velocity minus air
-velocity) and uses only that.
+where the scale error $\varepsilon_i$ and offset $e_i$ each drift slowly (a first-order Gauss--Markov
+process with time constant $\tau$):
+\begin{equation}
+\varepsilon_{k+1} = a\,\varepsilon_k + \sigma\sqrt{1-a^2}\,n_k, \qquad a = e^{-\Delta t/\tau},
+\end{equation}
+with $n_k$ standard normal. Both controllers meet the same noise on each flight. \emph{Neither
+controller is given the wind field}: each step it measures the wind at the aircraft (in practice,
+GPS velocity minus air velocity) and uses only that.
 
 %---------------------------------------------------------------------------%
 \section{Model Predictive Controllers}\label{sec:mpc}
 %---------------------------------------------------------------------------%
+\begin{table}[t]
+\centering
+\caption{MPC settings (both controllers unless marked).}
+\label{tab:settings}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Horizon, step & $N = 20$, $\Delta t = \SI{0.5}{s}$ (\SI{10}{s})\\
+Limits & $\alpha\in[-10^\circ,12^\circ]$, $V\in[10.9, 28]$ m/s,\\
+ & $|\gamma|\le30^\circ$, $|q|\le\SI{20}{\degree/s}$\\
+Goal & $r_G = \SI{1}{m}$, cone slope $c = 0.1$\\
+Slack weight & $\rho = 10^4$\\
+Smoothing & $r_t = 100$; $r_\alpha = 2\times10^4$ (line),\\
+ & $r_\alpha = 8\times10^4$ (energy)\\
+Line MPC & $Q = \mathrm{diag}(2000, 50, 2000)$, band \SI{0.5}{m}\\
+Energy MPC (tuned) & $Q_e = \mathrm{diag}(69, 1169)$, $k = 2.1$, $c_f = 0.046$,\\
+ & $q_f = 0.08$, $\epsilon_e = \SI{0.19}{J/m}$, $\eta$ window \SI{3}{s}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{What both controllers share}
-Every $\Delta t = \SI{0.5}{s}$, each controller measures the state and solves
+Every $\Delta t$, each controller measures the state $s(t)$ and wind $\bar w$ and solves
 \begin{equation}
 \begin{aligned}
-\min_{u_{0:N-1}}\ & J_{track} + J_{terminal} + J_{arrive} + J_{smooth}\\
+\min_{u_{0:N-1},\,\sigma}\ & J_{track} + J_{term} + J_{arrive} + J_{smooth}\\
 & \quad + \rho\,(\|\sigma\|_1 + \|\sigma\|_2^2)\\
-\text{s.t.}\ & s_{k+1} = f_d(s_k,u_k),\quad s_0 = s(t),\\
-& \text{input limits on } \delta_t,\ \Delta\delta_t \text{ and } q,\\
-& g(s_k) \le \sigma_k,\ \sigma_k\ge 0,\quad k = 1,\dots,N.
+\text{s.t.}\ & s_{k+1} = f_d(s_k,u_k,\bar w),\quad s_0 = s(t),\\
+& u_k \in \mathcal{U},\quad g(s_k) \le \sigma_k,\ \sigma_k\ge 0,\quad k = 1,\dots,N,
 \end{aligned}
 \end{equation}
-The horizon is $N = 20$ steps (\SI{10}{s}, about \SI{125}{m}). The model $f_d$ is one Runge--Kutta
-(RK4) step with the measured wind held constant over the horizon. We build the problem in CasADi~\cite{casadi} and solve it with
-IPOPT~\cite{ipopt}, starting from the previous plan. A median solve takes \SI{46}{ms}, well inside
-the \SI{0.5}{s} step.
+and applies $u_0$. The model $f_d$ is an RK4 step (five substeps) with the measured wind held
+constant over the horizon. $\mathcal U$ bounds the throttle, its change per step and the pitch rate;
+$g$ bounds $\alpha$, $V$, $z$ and $\gamma$ (Table~\ref{tab:settings}). The problem is built in
+CasADi~\cite{casadi} and solved by IPOPT~\cite{ipopt}, warm-started from the previous plan; a median
+solve takes \SI{46}{ms}.
 
-\textbf{Limits.} The state limits $g$ keep $\alpha$ between $-10^\circ$ and $12^\circ$, $V$ between
-10.9 and \SI{28}{m/s}, $z$ between 20 and \SI{300}{m}, and $|\gamma|\le 30^\circ$. A \emph{goal cone}
-also keeps the altitude gap to the goal small enough to close, since the aircraft cannot turn back:
+\textbf{Goal cone.} Since the aircraft cannot turn back, the altitude gap to the goal must stay small
+enough to close:
 \begin{equation}
-|z_k - z_G| \le r_G/2 + 0.1\,\max(x_G - x_k, 0).
+|z_k - z_G| \le r_G/2 + c\,\max(x_G - x_k, 0).
 \end{equation}
-These limits are \emph{soft}: a slack $\sigma$ lets the solver exceed them at a steep price
-($\rho = 10^4$). When the limits can be met the slack is zero~\cite{borrelli}; when a wind error has
-already pushed the aircraft past one, the solver still returns a plan. The goal is a \SI{1}{m}
-circle, and passing it counts as a miss.
+All state limits are soft: the slack $\sigma$ is zero whenever they can be met (an exact
+penalty~\cite{borrelli}), and the solver still returns a plan when the wind has pushed the aircraft
+past one.
 
-\textbf{Smooth inputs.} The term $J_{smooth}$ penalizes changes in throttle and angle of attack from
-one step to the next. It stands in for effects the model leaves out (motor lag, battery resistance,
-fast pitch motion), so we set it with Bryson's rule~\cite{bryson} instead of tuning it: about 0.1 of
-throttle and $0.4^\circ$ of $\alpha$ per step for the line MPC, and $0.2^\circ$ of $\alpha$ for the
-energy MPC (Section~\ref{sec:cone} explains why).
+\textbf{Smooth inputs.} Changes in throttle and angle of attack are penalized,
+\begin{equation}
+J_{smooth} = \sum_{k=0}^{N-1} r_t\,(\delta_{t,k}-\delta_{t,k-1})^2 + r_\alpha\,(\alpha_{k+1}-\alpha_k)^2,
+\end{equation}
+standing in for effects the model leaves out (motor lag, battery resistance, fast pitch motion). The
+weights come from Bryson's rule $r = 1/\Delta u_{max}^2$~\cite{bryson} rather than tuning.
 
-\textbf{Arrival.} Near the goal, $J_{arrive}$ pulls both controllers to the goal altitude, level
-flight and speed $V_C$, so they arrive in similar states.
+\textbf{Arrival.} Near the goal both controllers are pulled to the goal altitude, $V_C$ and level
+flight, so they arrive in similar states:
+\begin{equation}
+\begin{aligned}
+J_{arrive} = \sum_{k=1}^{N} \Big(&50\,\phi_{15}\,(z_k-z_G)^2\\
+&+ \phi_{40}\big(20(V_k-V_C)^2 + 20\,\dot z_k^2\big)\Big),
+\end{aligned}
+\end{equation}
+with $\phi_L = \exp(-((x_G-x_k)/L)^2)$, which is near zero far from the goal.
 
 \subsection{Line MPC}
-The line MPC follows the straight line from start to goal at $V_C$ and ignores the wind. It penalizes
-its distance from the line, its speed error and its climb-angle error, with a terminal weight from
-the linearized model (LQR). It also keeps within \SI{0.5}{m} of the line as a soft limit. In practice
-it stays within \SI{4}{cm}. To do so in rising air it must cut the throttle and dive, turning the free
-height into extra speed; in sinking air it must add throttle.
+The line MPC follows the straight line from start to goal at $V_C$ and ignores the wind. With
+$z_{line}(x)$ and slope angle $\gamma_{line}$ of that line, it tracks
+\begin{equation}
+\tilde s_k = [z_k - z_{line}(x_k),\ V_k - V_C,\ \gamma_k-\gamma_{line}]^\top,
+\end{equation}
+\begin{equation}
+J_{track} = \sum_{k=1}^{N-1} \tilde s_k^\top Q\,\tilde s_k, \qquad J_{term} = \tilde s_N^\top P\,\tilde s_N,
+\end{equation}
+where $P$ solves the discrete Riccati equation (LQR) for the model linearized at cruise. It also keeps
+within a narrow band around the line as a soft limit. To hold the line in rising air it must cut the
+throttle and dive, turning the free height into speed; in sinking air it must add throttle.
 
 \subsection{Energy MPC}
-The energy MPC measures the wind at the aircraft every step (in practice, GPS velocity minus air
-velocity). Before each solve it finds the airspeed $V$ and climb angle $\gamma$ that use the least
-battery energy per meter of ground:
+Before each solve, the energy MPC finds the airspeed and climb angle that use the least battery
+energy per meter of ground in the measured wind $\bar w$:
 \begin{equation}
 e(V,\gamma) = \frac{P_b(V,\gamma) - mg\,(V\sin\gamma + \bar w_z)/\eta}{V\cos\gamma + \bar w_x}.
 \label{eq:e}
 \end{equation}
-The denominator is the ground speed. The numerator is the battery power $P_b$ minus a credit for
-height gained, whether from climbing or from rising air. The rate $\eta$ converts height into battery
-energy: it is the efficiency at which the motor would have to buy that height, about 0.45 in still
-air. This one formula gives the familiar speed-to-fly behavior:
-\begin{itemize}
-\item still air: $V_C$ and level flight;
-\item \SI{3}{m/s} rising air: slow down to \SI{11.1}{m/s} and let the air lift the aircraft;
-\item sinking air: speed up to about \SI{20}{m/s} to get through quickly;
-\item \SI{6}{m/s} headwind: fly faster, \SI{14.8}{m/s}.
-\end{itemize}
-When several climb angles cost nearly the same (within $\epsilon_e$), the controller picks the one
-pointing most nearly at the goal, so the target does not jump between equal choices.
-
-The MPC then tracks this target speed and climb angle. Because $e(V,\gamma)$ values height but does
-not know the goal must be reached at a given altitude, a soft \emph{funnel} that narrows toward the
-goal is added:
+The denominator is the ground speed. The numerator is the battery power for steady flight, minus a
+credit for the height gained by climbing or by rising air. The rate $\eta$ converts height into
+battery energy: it is the motor's marginal efficiency $d(TV)/dP_b$ at the best speed for the measured
+wind, averaged over a short window. This one formula gives the speed-to-fly behavior: $V_C$ in still
+air, slower in rising air so the air lifts the aircraft, faster through sinking air and into a
+headwind. Each $\gamma$ keeps its best speed $V^*(\gamma)$; among the $\gamma$ whose cost is within
+$\epsilon_e$ of the minimum, the one whose ground path points most nearly at the goal is the target
+$(V^*,\gamma^*)$. The MPC then tracks it:
 \begin{equation}
-J_{funnel} = q_f\textstyle\sum_k \max\big(|z_k - z_G| - w(x_k),\ 0\big)^2,
+\begin{aligned}
+\hat s_k &= [V_k - V^*,\ \gamma_k - \gamma^*]^\top,\\
+J_{track} &= \sum_{k=1}^{N-1} \hat s_k^\top Q_e\,\hat s_k, \qquad J_{term} = k\,\hat s_N^\top P_e\,\hat s_N ,
+\end{aligned}
 \end{equation}
-with width $w(x) = r_G/2 + c_f\,(x_G - x)$. Inside the funnel altitude is free, so the aircraft can
-keep the height it gains from lift.
+Because (\ref{eq:e}) values height but does not know the goal altitude, a soft funnel that narrows
+toward the goal is added:
+\begin{equation}
+\begin{aligned}
+J_{funnel} &= q_f\textstyle\sum_k \max\big(|z_k - z_G| - w(x_k),\ 0\big)^2,\\
+w(x) &= r_G/2 + c_f\,(x_G - x).
+\end{aligned}
+\end{equation}
+Inside the funnel altitude is free, so the aircraft keeps the height it gains from lift.
 
 %---------------------------------------------------------------------------%
 \section{Test Setup, Scoring and Tuning}\label{sec:setup}
 %---------------------------------------------------------------------------%
-\textbf{Scoring.} Comparing battery energy alone would reward arriving low or slow. We therefore
-use \emph{fair energy}: the battery energy, corrected for the change in the aircraft's stored energy
-(height and speed). Any extra stored energy at the goal is credited at a slightly unfavorable rate,
-so arriving high or fast never pays. Plotted along a flight, fair energy is the battery energy used
-so far minus the stored energy gained so far (priced at 0.45), so it falls whenever the wind lifts the
-aircraft. Savings are measured against the line MPC. A flight is
-\emph{clean} if it reaches the goal and spends at most \SI{0.5}{s} outside a limit or the goal cone.
+\textbf{Scoring.} Battery energy alone would reward arriving low or slow, so we compare \emph{fair
+energy}: battery energy $E_b$ corrected for the change in stored energy $E = \tfrac12 mV^2 + mgz$.
+The change the goal requires, $\Delta E_{req}$, is priced the same for both controllers; any surplus
+is priced so that it never pays:
+\begin{equation}
+E_{fair} = E_b - \frac{\Delta E_{req}}{0.45} - \frac{\Delta E - \Delta E_{req}}{\eta_\pm},
+\end{equation}
+with $\eta_+ = 0.50$ for a surplus and $\eta_- = 0.40$ for a deficit. Savings are against the line
+MPC. A flight is \emph{clean} if it reaches the goal and spends at most \SI{0.5}{s} outside a limit.
 
-\textbf{Trip optimum.} As a best case we also solve one large optimization over the whole trip,
-with the true wind known everywhere. It minimizes the battery energy from start to goal under the
-same limits, and gives a lower bound that no controller can beat.
+\textbf{Trip optimum.} As a best case we solve one open-loop problem over the whole trip with the
+true wind known everywhere (on the earlier model with $\alpha$ as input):
+\begin{equation}
+\begin{aligned}
+\min_{u_{0:n-1},\,h}\ & \textstyle\sum_{k} P_b(s_k,u_k)\,h\\
+\text{s.t.}\ & s_{k+1} = f_{RK4}(s_k,u_k,w;h),\\
+& s_0 = s_{trim},\ \ s_n = s_{goal},\\
+& \text{the same limits and goal cone},
+\end{aligned}
+\end{equation}
+with $n = 240$ steps of free length $h$, from trim to level flight at $V_C$ at the goal. It is a lower
+bound no controller can beat.
 
 \textbf{Flights.}
 \begin{itemize}
-\item \emph{Main cases} (13): \SI{1500}{m} at \SI{100}{m} altitude to a level goal: still air,
-headwind, tailwind, a thermal, a downdraft, two wind-shear cases, three fronts, a row of rising and
-sinking columns (``street''), a lee wave, and a mixed case.
-\item \emph{Tuning set} (49): adds goals \SI{50}{m} above or below, thermal variants, 750 and
-\SI{3000}{m} routes, and six flights with wind noise.
-\item \emph{Test set} (69, never used for tuning): 30 random winds on random routes (720 to
-\SI{3740}{m}), 33 tuning flights with new wind noise, and six level-goal flights without
-vertical wind.
+\item \emph{Main cases} (13): \SI{1500}{m} to a level goal in still air, head- and tailwind, a
+thermal, a downdraft, two shears, three fronts, a ``street'' of rising and sinking columns, a lee
+wave and a mixed case.
+\item \emph{Tuning set} (49): adds goals \SI{50}{m} above or below, thermal variants, shorter and
+longer routes, and flights with wind noise.
+\item \emph{Test set} (69, never used for tuning): random winds on random routes, tuning flights
+with new noise, and level-goal flights without vertical wind.
 \end{itemize}
 
-\textbf{Tuning.} Seven settings of the energy MPC (the funnel weights $c_f$ and $q_f$, the tie band
-$\epsilon_e$, the averaging window for $\eta$, two tracking weights and a terminal-weight scale) were
-tuned with Bayesian optimization (Optuna~\cite{optuna}) over 160 trials. The score was the mean
-saving, with losses counted three times and misses counted as $-100\%$. The smoothing weights were
-kept fixed: an early run that tuned them cut the throttle smoothing and tripled the throttle travel,
-because the simulator cannot see what jerky inputs cost. The best score was reached within 40 trials.
-The tuned controller uses a weak funnel, a wide tie band (about 4\% of the cruise energy) and a
-\SI{3}{s} averaging window. These settings were tuned against an earlier version of the comparison
-controller; a run against the line MPC is in progress.
+\textbf{Tuning.} Seven settings of the energy MPC ($c_f$, $q_f$, $\epsilon_e$, the $\eta$ window,
+$Q_e$ and $k$) were tuned with Bayesian optimization (Optuna~\cite{optuna}), minimizing
+\begin{equation}
+J = -\overline{s_i} + 2\,\overline{\max(-s_i,0)} + \text{(fraction not clean)}
+\end{equation}
+over the tuning flights, where $s_i$ is the saving on flight $i$ and a miss counts as $s_i = -1$, so a
+loss weighs three times a gain. The smoothing weights were kept fixed: tuning them only lowers them,
+since the simulator cannot see what jerky inputs cost. The tuned values are in
+Table~\ref{tab:settings}; a final run against the line MPC is in progress.
 
 %---------------------------------------------------------------------------%
 \section{Results}\label{sec:results}
@@ -309,14 +367,12 @@ flights, sorted.}
 \label{fig:test}
 \end{figure}
 
-\textbf{Test set.} On the 69 unseen flights the energy MPC saves 12.5\% on average (median 8.4\%),
-compared with 19.3\% on the tuning set (Fig.~\ref{fig:test}). By group it saves 10.7\% on the random
-winds (up to 73\%), 15.8\% on the flights with wind noise, and 3.1\% on the flights with only
-horizontal wind. Only three flights lose more than 1\% (up to 5.2\%). All three are in still air with
-wind noise and a goal \SI{50}{m} above or below; there is nothing to gain from the wind, and the
-energy MPC spreads the climb or descent less evenly than the straight line. All 69 flights reached
-the goal. Two flights, both with lift and the goal \SI{50}{m} below, spent more than \SI{0.5}{s}
-outside the goal cone (0.7 and \SI{3.0}{s}); the line MPC also left its limits on two flights.
+\textbf{Test set.} On the 69 unseen flights the energy MPC saves 12.5\% on average
+(Fig.~\ref{fig:test}), less than the 19.3\% on the tuning set but with the same pattern: most where
+there is vertical air to use, little where there is only horizontal wind. Only three flights lose
+more than 1\%, all in still air with noise and a goal above or below the start: there is nothing to
+gain from the wind, and the straight line spreads the climb or descent slightly better. Every flight
+reached the goal; two spent longer than the allowed \SI{0.5}{s} outside the goal cone.
 
 \subsection{Oscillation along the goal cone}\label{sec:cone}
 \begin{figure}[t]
@@ -329,13 +385,11 @@ angle-of-attack smoothing removes this.}
 \end{figure}
 When the goal is below and the air is rising, the energy MPC holds its height as long as it can and
 rides the upper edge of the goal cone. With the line MPC's smoothing it did not settle there: its
-climb angle swung between about $-2^\circ$ and $-11^\circ$ every \SI{1.3}{s}, and it touched the cone
-edge 33 times in the last \SI{600}{m} (Fig.~\ref{fig:cone}). A stronger funnel did not help, so the cause is
-the steep penalty at the cone edge. Four times the angle-of-attack smoothing (allowing $0.2^\circ$
-per step instead of $0.4^\circ$) damps the motion: over 14 flights that reach the cone, edge touches
-fell from 98 to 30 with no energy lost, and on this flight from 33 to 2. The worst cone breach, on a
-flight with lift, noise and the goal \SI{50}{m} below, fell from 5.0 to \SI{3.0}{s}. Sixteen times or
-more made the aircraft too slow to respond to gusts and lost up to 10 points of saving.
+climb angle oscillated about once a second and it touched the cone edge dozens of times
+(Fig.~\ref{fig:cone}). A stronger funnel did not help, so the cause is the steep penalty at the cone
+edge. Halving the allowed change in $\alpha$ per step in Bryson's rule (four times $r_\alpha$) damps
+the motion: over 14 flights that reach the cone, edge touches fell by about 70\% with no energy lost.
+Much stronger smoothing made the aircraft too slow to respond to gusts.
 
 %---------------------------------------------------------------------------%
 \section{Conclusion and Future Work}

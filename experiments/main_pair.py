@@ -56,6 +56,9 @@ if os.environ.get("KNOBS"):
 # OUT_SUFFIX=<text>: append to the results folder name (e.g. to keep runs with another setup apart)
 if os.environ.get("OUT_SUFFIX"):
     OUT = OUT.with_name(OUT.name + "_" + os.environ["OUT_SUFFIX"])
+# OUT_DIR=<folder>: write results there instead (the final results use OUT_DIR=results/final_cases)
+if os.environ.get("OUT_DIR"):
+    OUT = (ROOT / os.environ["OUT_DIR"]).resolve()
 CASES = ("still_air", "headwind", "tailwind", "rising_air", "sinking_air")
 LABEL = {"WO": "WO baseline", "Energy": "Energy MPC (altitude-aware price)",
          "EnergyF": "Energy MPC (eta once per flight)",

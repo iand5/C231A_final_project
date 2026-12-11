@@ -1,6 +1,6 @@
 # Custom wind: what the energy MPC does when the wind changes along the route, and why
 
-> **Earlier stage (12/6), kept for reference.** This study uses controllers that were later dropped and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../../reports/final_report_draft.pdf).
+> **Earlier stage (12/6), kept for reference.** This study uses controllers that were later dropped and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../../../docs/model_and_mpc.md) and the report [reports/final_report.pdf](../../final_report.pdf).
 
 Dillon Alcouffe. ME C231A / EE C220B final project: energy-aware MPC for a small fixed-wing plane in wind. 6 December 2026. Code: branch `dillon/custom` (built on `main`, f84e7e6), pull request 5.
 
@@ -178,7 +178,7 @@ A misplaced front is harmless: the speed change comes 150 m early or late and th
 
 ## 9 Files and how to reproduce
 
-- `docs/custom_wind.md`: the short findings note. `reports/custom/tables.md`: every table. `reports/custom/summary.csv`: every metric of every flight.
+- `docs/archive/custom_wind.md`: the short findings note. `reports/archive/custom/tables.md`: every table. `reports/archive/custom/summary.csv`: every metric of every flight.
 - `experiments/custom/`: `fields.py` (winds), `eta.py` (matched η<sub>ref</sub>, `ScheduledEnergyMPC`), `optimum.py` (trip optimum), `study.py` (flights), `figures.py` (figures and tables). `tests/test_custom.py`: 13 checks.
 
 ```
@@ -186,5 +186,5 @@ pip install -e .
 python -m pytest tests/test_custom.py
 python -m experiments.custom.study --workers 16     # about 10 minutes; cached in results/custom/runs
 python -m experiments.custom.figures
-pip install markdown && python reports/custom/build_pdf.py
+pip install markdown && python reports/archive/custom/build_pdf.py
 ```
