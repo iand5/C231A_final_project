@@ -453,13 +453,13 @@ goal at the start altitude (and, before the tuning, also 50 m above and below it
 
 ```bash
 C="still_air headwind tailwind rising_air sinking_air shear_head6 shear_tail6 custom_front custom_front_lift custom_front_late custom_street custom_wave mixed"
-GOAL_R=1 KNOBS=results/tuning/best_knobs.json python -m experiments.main_pair --eta final $C
+OUT_DIR=results/final_cases GOAL_R=1 KNOBS=results/tuning/best_knobs.json python -m experiments.main_pair --eta final $C
 ```
 
 `GOAL_R` sets the goal radius, `GOAL_DZ` moves the goal up or down, and `KNOBS` flies the energy MPC
 with a saved knob set (and the line MPC with the band around the line, as in the tuning). `--eta final`
 flies the line MPC and the energy MPC and draws the trip optimum. Results go to
-`results/main_goal1_<knobs>/`, here `results/main_goal1_best_knobs/` (videos `<case>_final.mp4`,
+`results/main_goal1_<knobs>/` by default; `OUT_DIR` picks the folder, here `results/final_cases/` (videos `<case>_final.mp4`,
 charts `<case>_final_flight.png`, `summary_final.csv`). The runner uses
 10 worker processes (`MAX_WORKERS` to change); one batch of 13 cases takes about 4 minutes with videos.
 
@@ -492,9 +492,9 @@ speed to fly for the measured wind instead of $V_C$), and ties in still air. It 
 optimum's saving in those vertical-wind cases. Compared with the earlier setup, where both MPCs
 predicted with the wind field, the energy MPC flies almost the same (within 0.4% of its energy); the
 line MPC uses up to 2% more in rising air, since it no longer sees the lift coming, so the savings rose
-by up to 1.9 points (`results/main_goal1_best_knobs_forecast_model/` has the earlier flights). It gets least in wind that changes with height: in the
+by up to 1.9 points (`results/archive/forecast_model_cases/` has the earlier flights). It gets least in wind that changes with height: in the
 headwind shear the optimum saves 24% by descending into weaker wind far earlier than a 10 s window can
-see. Videos and charts: `results/main_goal1_best_knobs/` ([Section 4.1](#41-main-cases)).
+see. Videos and charts: `results/final_cases/` ([Section 4.1](#41-main-cases)).
 
 **Other controllers in the code** (not the main comparison)
 
@@ -589,7 +589,7 @@ headwind), and broke even within 0.3% in still air and uniform wind. Its cost de
 guessed exchange rates ($\eta_{ref}$ and $\lambda$) that the 10 s window could not check. Code:
 [`flightlab/mpc/energy.py`](../flightlab/mpc/energy.py),
 [`experiments/shear/altitude_price.py`](../experiments/shear/altitude_price.py),
-[`experiments/ratio_cost.py`](../experiments/ratio_cost.py); findings in [wind_shear.md](wind_shear.md).
+[`experiments/ratio_cost.py`](../experiments/ratio_cost.py); findings in [archive/wind_shear.md](archive/wind_shear.md).
 
 </details>
 

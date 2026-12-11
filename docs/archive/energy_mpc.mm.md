@@ -11,7 +11,7 @@ markmap:
 
 ## Note
 - Earlier whole-trip energy MPC, dropped on 2026-12-09
-- Current design: docs/model_and_mpc.md
+- Current design: docs/model_and_mpc.md (one folder up)
 
 ## What it is for
 - Reach the goal using the least battery energy

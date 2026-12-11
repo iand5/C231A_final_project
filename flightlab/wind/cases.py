@@ -1,5 +1,5 @@
 """
-Test cases 1-6 from SCOPE.md (case 7 is the forecast-error sweep over these). Each case is a forecast
+Test cases 1-6 from the original plan (docs/archive/SCOPE.md) (case 7 is the forecast-error sweep over these). Each case is a forecast
 wind field plus a start state and a goal point. Add your own with a new function and an entry in CASES.
 
 Initial wind sizes are "strong" for the X8: headwind 6 m/s, tailwind 8 m/s (cruise is 12.35 m/s),

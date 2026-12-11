@@ -1,9 +1,9 @@
 # Project scope: energy-aware MPC for a small fixed-wing plane in wind
 
-> **Original project plan (early December 2026), kept for reference.** The test cases and roles changed as the project went on, and the final comparison is the line-following MPC against the energy MPC. The current controllers, results and math are in [docs/model_and_mpc.md](docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](reports/final_report_draft.pdf).
+> **Original project plan (early December 2026), kept for reference.** The test cases and roles changed as the project went on, and the final comparison is the line-following MPC against the energy MPC. The current controllers, results and math are in [docs/model_and_mpc.md](../model_and_mpc.md) and the report [reports/final_report.pdf](../../reports/final_report.pdf).
 
 ME C231A / EE C220B final project. What we are doing, how we test it, and who does what.
-The math lives in [docs/model_and_mpc.md](docs/model_and_mpc.md); this page does not repeat it.
+The math lives in [docs/model_and_mpc.md](../model_and_mpc.md); this page does not repeat it.
 
 ## 1. Question
 
@@ -36,7 +36,7 @@ plane flies through a wind that differs from it by slowly drifting errors (the f
 or too weak, plus wind it missed), and its throttle and angle of attack respond with a short lag the
 MPCs do not model. Re-planning every step corrects for both. Fly both through the same wind cases and
 compare fair energy (battery energy corrected for height and speed gained), time and limits.
-Details and numbers: [docs/model_and_mpc.md](docs/model_and_mpc.md).
+Details and numbers: [docs/model_and_mpc.md](../model_and_mpc.md).
 
 ## 4. Test cases
 
@@ -44,7 +44,7 @@ Route: start at the goal altitude and cruise speed; goal point about 1-2 km ahea
 every case. Cases 1-6 first use a perfect forecast (no error), then repeat with forecast error.
 
 1. **Still air.** Sanity check: the energy MPC should settle near the best-range speed,
-   12.4 m/s (5.1 J/m), from [`tools/x8_trim.py`](tools/x8_trim.py).
+   12.4 m/s (5.1 J/m), from [`tools/x8_trim.py`](../../tools/x8_trim.py).
 2. **Steady headwind.** The energy MPC and the wind-optimized baseline should fly faster; expect little
    difference between them, and the zero-wind-optimized baseline to use more energy.
 3. **Steady tailwind.** The energy MPC and the wind-optimized baseline should fly slower; expect little
@@ -77,7 +77,7 @@ air velocity, filter out the noise (for example with a Kalman filter), track how
 and predict it over the horizon. This is the course's disturbance-estimation idea. Compare three
 versions of the energy MPC: true wind (best possible), estimated wind, and no wind. Further
 improvements (terrain-aware wind, two layers, a 6-DOF model) are listed in
-[docs/model_and_mpc.md](docs/model_and_mpc.md#10-possible-improvements-after-the-current-design-is-tested).
+[docs/model_and_mpc.md](../model_and_mpc.md).
 
 ## 7. Milestones
 

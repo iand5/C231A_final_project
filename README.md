@@ -21,9 +21,9 @@ test flights it saves 12.5% on average.
 
 | What | Where |
 |---|---|
-| Report (PDF) | [reports/final_report_draft.pdf](reports/final_report_draft.pdf) (LaTeX source in [reports/latex/](reports/latex/)) |
+| Report (PDF) | [reports/final_report.pdf](reports/final_report.pdf) (LaTeX source in [reports/final_report_source/](reports/final_report_source/)) |
 | Model, controllers, every number | [docs/model_and_mpc.md](docs/model_and_mpc.md) |
-| Flight videos and charts, 13 cases | [results/main_goal1_best_knobs/](results/main_goal1_best_knobs/) (`<case>_final.mp4`, `<case>_final_flight.png`) |
+| Flight videos and charts, 13 cases | [results/final_cases/](results/final_cases/) (`<case>_final.mp4`, `<case>_final_flight.png`) |
 | Tuned knobs and test-set scores | [results/tuning/](results/tuning/) (`best_knobs.json`, `score_test_best.csv`) |
 
 ## Layout
@@ -43,9 +43,9 @@ test flights it saves 12.5% on average.
     analysis/             fair energy and metrics, plots, videos
     tests/                pytest checks
     tools/                X8 cruise numbers and step checks
-    docs/                 the math and findings
-    reports/              the final report and earlier study reports
-    results/              flights, videos and tuning results
+    docs/                 the math (model_and_mpc.md); archive/ holds earlier stages
+    reports/              the final report (PDF and LaTeX source); archive/ holds earlier study reports
+    results/              final_cases/ (videos and charts), tuning/; archive/ holds earlier runs
 
 ## Setup
 
@@ -61,7 +61,7 @@ MP4 videos need ffmpeg (add `--gif` to make GIFs instead).
 
     # the 13 main cases: line MPC, energy MPC and trip optimum, with videos
     C="still_air headwind tailwind rising_air sinking_air shear_head6 shear_tail6 custom_front custom_front_lift custom_front_late custom_street custom_wave mixed"
-    GOAL_R=1 KNOBS=results/tuning/best_knobs.json python -m experiments.main_pair --eta final $C
+    OUT_DIR=results/final_cases GOAL_R=1 KNOBS=results/tuning/best_knobs.json python -m experiments.main_pair --eta final $C
 
     # tuning (49 flights) and the held-out test set (69 flights)
     python -m experiments.tuning.tune optimize --trials 160
@@ -76,10 +76,10 @@ of every setting: [docs/model_and_mpc.md](docs/model_and_mpc.md).
 Kept for reference; they use controllers that were later dropped and MPCs that predicted with the
 wind forecast:
 
-- [SCOPE.md](SCOPE.md): the original project plan.
-- [docs/wind_shear.md](docs/wind_shear.md), [docs/custom_wind.md](docs/custom_wind.md) and their reports
-  in [reports/wind_shear/](reports/wind_shear/) and [reports/custom/](reports/custom/): the per-wind
-  studies of the earlier whole-trip energy MPC.
-- [docs/energy_mpc.mm.md](docs/energy_mpc.mm.md), [docs/parked/](docs/parked/): that earlier design.
+- [docs/archive/](docs/archive/): the original project plan (`SCOPE.md`), the wind-shear and
+  custom-wind findings of the earlier whole-trip energy MPC, and that earlier design.
+- [reports/archive/](reports/archive/): the wind-shear and custom-wind study reports.
+- [results/archive/](results/archive/): the 13 main cases flown with the earlier forecast-based
+  prediction.
 - `experiments/run_case.py`, `experiments/sweep.py`, `flightlab/mpc/`: the first controllers and
   test tools.

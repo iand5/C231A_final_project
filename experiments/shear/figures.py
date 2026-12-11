@@ -1,9 +1,9 @@
 """
-Figures and tables of the wind-shear study, from results/shear/runs and reports/wind_shear/summary.csv.
+Figures and tables of the wind-shear study, from results/shear/runs and reports/archive/wind_shear/summary.csv.
 
     python -m experiments.shear.figures
 
-Writes reports/wind_shear/figures/*.png and reports/wind_shear/tables.md.
+Writes reports/archive/wind_shear/figures/*.png and reports/archive/wind_shear/tables.md.
 """
 import csv
 from pathlib import Path

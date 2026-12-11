@@ -1,11 +1,11 @@
 # Custom wind: winds that change along the route (findings)
 
-> **Earlier stage (12/6), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC with $\eta_{ref}$ and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](../reports/final_report_draft.pdf).
+> **Earlier stage (12/6), kept for reference.** These findings use controllers that were later dropped (the whole-trip energy MPC with $\eta_{ref}$ and the wind-optimized baseline) and MPCs that predicted with the wind forecast. The current controllers, results and math are in [docs/model_and_mpc.md](../model_and_mpc.md) and the report [reports/final_report.pdf](../../reports/final_report.pdf).
 
 Dillon Alcouffe, 12/6. Branch `dillon/custom`, built on `main` (f84e7e6). No file in `flightlab/` was
-changed. Every number comes from `reports/custom/summary.csv` (420 closed-loop flights and 5 trip
-optima); the full tables are in [`reports/custom/tables.md`](../reports/custom/tables.md) and the full
-report, with the reasoning, is [`reports/custom/report.pdf`](../reports/custom/report.pdf).
+changed. Every number comes from `reports/archive/custom/summary.csv` (420 closed-loop flights and 5 trip
+optima); the full tables are in [`reports/archive/custom/tables.md`](../../reports/archive/custom/tables.md) and the full
+report, with the reasoning, is [`reports/archive/custom/report.pdf`](../../reports/archive/custom/report.pdf).
 
 ## TL;DR
 
@@ -49,7 +49,7 @@ be set?
 - Raise the energy MPC's speed margin (`V_BACKOFF`) from 0.3 to about 0.8 m/s, or count the dips with
   Eric's 2 s tolerance; this is Eric's open "speed margin" question, now with numbers.
 
-![Headline](../reports/custom/figures/headline.png)
+![Headline](../../reports/archive/custom/figures/headline.png)
 
 ## The winds
 
@@ -82,7 +82,7 @@ sinking 0.5; `tests/test_custom.py`).
 | Eoracle | energy MPC with the trip optimum's `eta_ref` (needs the true wind: an upper bound, perfect forecast only) |
 | optimum | Landon's trip optimum, adapted to any wind field: least battery energy for the trip, wind known, no lag |
 
-Eflight, Ereplan and Eoracle are `ScheduledEnergyMPC` in [`experiments/custom/eta.py`](../experiments/custom/eta.py):
+Eflight, Ereplan and Eoracle are `ScheduledEnergyMPC` in [`experiments/custom/eta.py`](../../experiments/custom/eta.py):
 `EnergyMPC` with `eta_ref` turned into a solver parameter. With a fixed value it gives the same input as
 `EnergyMPC` (tested).
 
@@ -120,9 +120,9 @@ Fair energy saved against WO (fair energy priced at 0.45 for every flight):
 In the street and the wave the optimum's value spreads more: there its throttle is near zero for part
 of the trip (88% motor-on in the wave), a limit is active, and the price may change there.
 
-![Front plus early lift](../reports/custom/figures/profile_front_lift.png)
+![Front plus early lift](../../reports/archive/custom/figures/profile_front_lift.png)
 
-Profiles for every wind: `reports/custom/figures/profile_*.png`.
+Profiles for every wind: `reports/archive/custom/figures/profile_*.png`.
 
 ## 2. Forecast errors
 
@@ -147,7 +147,7 @@ real plane under `V_min`. With 0.8 m/s of margin the median time near `V_min` dr
 
 Savings over clean pairs at the default (1x) error size, against WO:
 
-![Forecast errors](../reports/custom/figures/forecast_errors.png)
+![Forecast errors](../../reports/archive/custom/figures/forecast_errors.png)
 
 - With the 0.8 m/s margin all 25 flights at 1x are clean and the energy MPC is ahead of WO in the
   three front winds (+3.3%, +4.3%, +2.5%) and level with it in the street and the wave (-1.5%, -0.1%).

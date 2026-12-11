@@ -29,7 +29,7 @@ Controllers (same short names as Dillon's custom-wind study):
 
 The tools come from Dillon's branch (experiments/custom: ScheduledEnergyMPC, trip_optimum and the
 breach rules). Nothing in flightlab/ is changed. Flights are cached in results/shear/runs/ (not in
-git); the table goes to reports/wind_shear/summary.csv. A flight is clean if it reaches the goal and
+git); the table goes to reports/archive/wind_shear/summary.csv. A flight is clean if it reaches the goal and
 breaks no limit for more than 0.5 s. Fair energy is priced at 0.45 for every flight.
 """
 import argparse
@@ -43,7 +43,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "results" / "shear" / "runs"
-OUT = ROOT / "reports" / "wind_shear"
+OUT = ROOT / "reports" / "archive" / "wind_shear"
 Z0 = 100.0
 BREACH_TOL = 0.5
 SEEDS = (1, 2, 3, 4, 5)
