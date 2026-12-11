@@ -20,8 +20,9 @@ from flightlab.model import params as P
 from .plots import INK, MUTED, _style, color, fair_energy_curve
 
 
-def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15, dpi=90):
-    """speed: simulated seconds per real second. Returns the output path."""
+def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15, dpi=90, refs=None):
+    """speed: simulated seconds per real second. refs: {label: states (n x 4)} drawn as fixed gray
+    dashed paths (e.g. the trip optimum). Returns the output path."""
     import matplotlib.pyplot as plt
     from matplotlib import animation
     from matplotlib.markers import MarkerStyle
@@ -35,7 +36,9 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
     frames = np.arange(0.0, t_max + 1e-9, speed / fps)
     frames = np.append(frames, [t_max] * int(fps))            # hold the last frame for 1 s
 
-    zs_all = np.concatenate([l.s[:, 1] for l in logs.values()] + [[goal[1]]])
+    refs = refs or {}
+    zs_all = np.concatenate([l.s[:, 1] for l in logs.values()] + [np.asarray(r)[:, 1] for r in refs.values()]
+                            + [[goal[1]]])
     z_lo, z_hi = zs_all.min() - 25, zs_all.max() + 25
     x_lo, x_hi = -20, goal[0] + 60
 
@@ -45,19 +48,31 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
     for a in (ax, ax_e):
         _style(a)
 
-    # forecast vertical wind as a faint background (green = rising, brown = sinking)
+    # forecast vertical wind as a faint background (green = rising, brown = sinking); if there is no
+    # vertical wind but the horizontal wind changes (e.g. wind shear), the horizontal wind instead
+    # (blue = tailwind, red = headwind)
     if case is not None:
         xs, zs = np.linspace(x_lo, x_hi, 220), np.linspace(z_lo, z_hi, 80)
         WX, WZ = case.forecast.grid(xs, zs)
-        lim = max(0.5, np.abs(WZ).max())
-        pc = ax.pcolormesh(xs, zs, WZ, cmap="BrBG", vmin=-lim, vmax=lim, alpha=0.35, shading="auto",
-                           rasterized=True)
+        if np.abs(WZ).max() < 0.05 and np.ptp(WX) > 0.1:
+            lim = np.abs(WX).max()
+            pc = ax.pcolormesh(xs, zs, WX, cmap="RdBu", vmin=-lim, vmax=lim, alpha=0.35, shading="auto",
+                               rasterized=True)
+            label = "forecast horizontal wind [m/s] (+ tailwind)"
+        else:
+            lim = max(0.5, np.abs(WZ).max())
+            pc = ax.pcolormesh(xs, zs, WZ, cmap="BrBG", vmin=-lim, vmax=lim, alpha=0.35, shading="auto",
+                               rasterized=True)
+            label = "forecast vertical wind [m/s]"
         cb = fig.colorbar(pc, ax=ax, pad=0.01, fraction=0.03)
-        cb.set_label("forecast vertical wind [m/s]", color=MUTED, fontsize=9)
+        cb.set_label(label, color=MUTED, fontsize=9)
         cb.ax.tick_params(labelsize=8, colors=MUTED)
         if np.abs(WX).max() > 0.1:
             sx, sz = slice(None, None, 22), slice(None, None, 16)
             ax.quiver(xs[sx], zs[sz], WX[sz, sx], WZ[sz, sx], color=MUTED, alpha=0.5, width=0.0015)
+    for label, r in refs.items():
+        r = np.asarray(r)
+        ax.plot(r[:, 0], r[:, 1], color=MUTED, lw=1.6, ls=(0, (5, 3)), label=label)
     xc = np.linspace(0, goal[0], 100)
     cone = P.R_G / 2 + P.CONE_SLOPE * (goal[0] - xc)
     ax.plot(xc, goal[1] + cone, ls=":", color=MUTED, lw=1)
@@ -87,7 +102,7 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
             plan=ax.plot([], [], color=c, lw=1.2, ls="--")[0],
             plane=ax.plot([], [], ls="", color=c, ms=13, mec="white", mew=1.0)[0],
             energy=ax_e.plot([], [], color=c, lw=2, label=n)[0],
-            label=ax_e.annotate("", (0, 0), xytext=(5, 0), textcoords="offset points", color=INK,
+            label=ax_e.annotate("", (0, 0), xytext=(0, 0), textcoords="data", color=INK,
                                 fontsize=9, va="center"),
         )
     ax.legend(loc="upper left", frameon=False, fontsize=9)
@@ -119,6 +134,14 @@ def animate(logs, case=None, out="results/figures/flight.gif", speed=8.0, fps=15
             ua = log.u_act[k]
             lines.append(f"{n:>9}: V {V:5.2f} m/s  throttle {ua[0]:4.2f}{done}")
         info.set_text("\n".join(lines))
+        lo, hi = ax_e.get_ylim()                     # nudge the energy labels apart
+        prev = None
+        for n in sorted(names, key=lambda m: art[m]["label"].xy[1]):
+            lab = art[n]["label"]
+            te, e = lab.xy
+            y = e if prev is None else max(e, prev + 0.07 * (hi - lo))
+            lab.xyann = (te + 0.01 * t_max, y)
+            prev = y
         return []
 
     anim = animation.FuncAnimation(fig, draw, frames=frames, blit=False)

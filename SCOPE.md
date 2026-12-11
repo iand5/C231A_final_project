@@ -1,5 +1,7 @@
 # Project scope: energy-aware MPC for a small fixed-wing plane in wind
 
+> **Original project plan (early December 2026), kept for reference.** The test cases and roles changed as the project went on, and the final comparison is the line-following MPC against the energy MPC. The current controllers, results and math are in [docs/model_and_mpc.md](docs/model_and_mpc.md) and the report [reports/final_report_draft.pdf](reports/final_report_draft.pdf).
+
 ME C231A / EE C220B final project. What we are doing, how we test it, and who does what.
 The math lives in [docs/model_and_mpc.md](docs/model_and_mpc.md); this page does not repeat it.
 
@@ -75,7 +77,7 @@ air velocity, filter out the noise (for example with a Kalman filter), track how
 and predict it over the horizon. This is the course's disturbance-estimation idea. Compare three
 versions of the energy MPC: true wind (best possible), estimated wind, and no wind. Further
 improvements (terrain-aware wind, two layers, a 6-DOF model) are listed in
-[docs/model_and_mpc.md](docs/model_and_mpc.md#6-possible-improvements-after-the-current-design-is-tested).
+[docs/model_and_mpc.md](docs/model_and_mpc.md#10-possible-improvements-after-the-current-design-is-tested).
 
 ## 7. Milestones
 

@@ -4,3 +4,4 @@ matplotlib
 casadi
 jupyter
 pytest
+optuna
