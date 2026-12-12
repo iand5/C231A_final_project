@@ -70,11 +70,11 @@ Code: `PitchLineZWArrive` in [`experiments/energy_rate.py`](../experiments/energ
 ```math
 J = \underbrace{\sum_{k=1}^{N-1} \tilde s_k^\top Q\,\tilde s_k}_{J_{track}}
 + \underbrace{\tilde s_N^\top P\,\tilde s_N}_{J_{terminal}}
-+ J_{band} + J_{arrive}
++ J_{band} + J_{\text{goal state}}
 + \underbrace{\sum_{k=0}^{N-1} \big( r_t\,\Delta\delta_{t,k}^2 + r_\alpha\,\Delta\alpha_k^2 \big)}_{J_{smooth}}
 ```
 
-with $J_{arrive}$ as in [Section 3.1](#31-arrival-pull-both-controllers). The parts, one at a time:
+with $J_{\text{goal state}}$ as in [Section 3.1](#31-arrival-pull-both-controllers). The parts, one at a time:
 
 ### 1.1 The line
 
@@ -203,11 +203,11 @@ leaving the whole climb or descent to the last few hundred meters.
 J = \underbrace{\sum_{k=1}^{N-1} \hat s_k^\top Q_e\,\hat s_k}_{J_{track}}
 + \underbrace{\hat s_N^\top P_e\,\hat s_N}_{J_{terminal}}
 + J_{funnel}
-+ J_{arrive}
++ J_{\text{goal state}}
 + J_{smooth}
 ```
 
-with $J_{smooth}$ as in [Section 1.5](#15-smooth-inputs) and $J_{arrive}$ as in
+with $J_{smooth}$ as in [Section 1.5](#15-smooth-inputs) and $J_{\text{goal state}}$ as in
 [Section 3.1](#31-arrival-pull-both-controllers).
 
 ### 2.1 Energy per meter
@@ -383,7 +383,7 @@ goal altitude, $V_C$ and level flight over the ground, with the same fixed weigh
 in the same state and the stored-energy correction in [Section 4](#4-how-a-flight-is-scored) is small:
 
 ```math
-J_{arrive} = \sum_{k=1}^{N} \Big( \underbrace{50\, \phi_{15}(x_k)\,(z_k - z_G)^2}_{\text{at the goal altitude}}
+J_{\text{goal state}} = \sum_{k=1}^{N} \Big( \underbrace{50\, \phi_{15}(x_k)\,(z_k - z_G)^2}_{\text{at the goal altitude}}
 + \phi_{40}(x_k) \big( \underbrace{20\,(V_k - V_C)^2}_{\text{at cruise speed}} + \underbrace{20\,\dot z_k^2}_{\text{level}} \big) \Big),
 \qquad \phi_L(x) = e^{-((x_G - x)/L)^2}
 ```
