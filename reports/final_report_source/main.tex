@@ -33,8 +33,8 @@ least battery energy per meter of ground, counting height gained from rising air
 plan \SI{10}{s} ahead and re-plan every \SI{0.5}{s}. Neither is given the wind field: each only
 measures the wind where the aircraft is, and some flights add slowly drifting noise to the wind. In 13 hand-built wind cases the energy MPC saves 11--40\% of the battery energy when there
 is rising or sinking air to use, and 2--7\% in horizontal wind. In the vertical-wind cases this is
-81--94\% of what a planner with perfect knowledge of the whole trip could save. On 69 unseen test
-flights it saves 12.5\% on average; its worst flight uses 5.2\% more.
+81--95\% of what a planner with perfect knowledge of the whole trip could save. On 69 unseen test
+flights it saves 12.5\% on average; its worst flight uses 5.1\% more.
 \end{abstract}
 
 %---------------------------------------------------------------------------%
@@ -130,8 +130,8 @@ Slack weight & $\rho = 10^4$\\
 Smoothing & $r_t = 100$; $r_\alpha = 2\times10^4$ (line),\\
  & $r_\alpha = 8\times10^4$ (energy)\\
 Line MPC & $Q = \mathrm{diag}(2000, 50, 2000)$, band \SI{0.5}{m}\\
-Energy MPC (tuned) & $Q_e = \mathrm{diag}(69, 1169)$, $k = 2.1$, $c_f = 0.046$,\\
- & $q_f = 0.08$, $\epsilon_e = \SI{0.19}{J/m}$, $\eta$ window \SI{3}{s}\\
+Energy MPC (tuned) & $Q_e = \mathrm{diag}(64, 1998)$, $k = 2.0$, $c_f = 0.047$,\\
+ & $q_f = 0.13$, $\epsilon_e = \SI{0.14}{J/m}$, $\eta$ window \SI{3}{s}\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -267,7 +267,7 @@ J = -\overline{s_i} + 2\,\overline{\max(-s_i,0)} + \text{(fraction not clean)}
 over the tuning flights, where $s_i$ is the saving on flight $i$ and a miss counts as $s_i = -1$, so a
 loss weighs three times a gain. The smoothing weights were kept fixed: tuning them only lowers them,
 since the simulator cannot see what jerky inputs cost. The tuned values are in
-Table~\ref{tab:settings}; a final run against the line MPC is in progress.
+Table~\ref{tab:settings}.
 
 %---------------------------------------------------------------------------%
 \section{Results}\label{sec:results}
@@ -287,16 +287,16 @@ Case & Line MPC [J] & Energy MPC & Optimum & Share\\
 still air & 7655 & 0.0\% & 0.0\% & --\\
 headwind \SI{6}{m/s} & 14888 & 7.3\% & 7.7\% & 95\%\\
 tailwind \SI{8}{m/s} & 4647 & 1.7\% & 1.9\% & 91\%\\
-thermal & 5211 & \textbf{39.5\%} & 44.4\% & 89\%\\
-downdraft & 12835 & \textbf{11.4\%} & 12.1\% & 94\%\\
-shear, head & 14888 & 6.6\% & 24.2\% & 27\%\\
-shear, tail & 5152 & 1.1\% & 2.9\% & 38\%\\
-front & 10139 & 2.7\% & 4.3\% & 62\%\\
-front + lift late & 8947 & 7.7\% & 10.7\% & 72\%\\
-front + lift early & 7410 & \textbf{22.7\%} & 27.2\% & 83\%\\
-street & 9460 & \textbf{25.5\%} & 30.4\% & 84\%\\
-lee wave & 11927 & \textbf{25.0\%} & 30.9\% & 81\%\\
-mixed & 7952 & \textbf{21.6\%} & 25.5\% & 85\%\\
+thermal & 5211 & \textbf{39.6\%} & 44.4\% & 89\%\\
+downdraft & 12835 & \textbf{11.4\%} & 12.1\% & 95\%\\
+shear, head & 14888 & 6.8\% & 24.2\% & 28\%\\
+shear, tail & 5152 & 1.2\% & 2.9\% & 39\%\\
+front & 10139 & 2.7\% & 4.3\% & 64\%\\
+front + lift late & 8947 & 7.9\% & 10.7\% & 74\%\\
+front + lift early & 7410 & \textbf{22.9\%} & 27.2\% & 84\%\\
+street & 9460 & \textbf{25.6\%} & 30.4\% & 84\%\\
+lee wave & 11927 & \textbf{25.1\%} & 30.9\% & 81\%\\
+mixed & 7952 & \textbf{21.7\%} & 25.5\% & 85\%\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -331,14 +331,14 @@ weaker wind; both MPCs stay at the goal altitude.}
 \textbf{Main cases.} Table~\ref{tab:main} gives the results.
 \begin{itemize}
 \item \emph{Rising or sinking air early in the trip} (thermal, downdraft, early front, street, lee
-wave, mixed): the energy MPC saves 11--40\%, which is 81--94\% of the optimum's saving.
+wave, mixed): the energy MPC saves 11--40\%, which is 81--95\% of the optimum's saving.
 \item \emph{Horizontal wind}: it saves 2--7\% by flying the speed-to-fly instead of $V_C$.
-\item \emph{Lift close to the goal}: only 7.7\%, since it must lose the height again before arriving.
+\item \emph{Lift close to the goal}: only 7.9\%, since it must lose the height again before arriving.
 \item \emph{Wind that changes with height}: only 1--7\%, against 3--24\% for the optimum.
 \end{itemize}
 
 \textbf{Mixed case (Fig.~\ref{fig:mixed}).} The energy MPC flies faster into the headwind, slows to
-near its minimum speed in the lift, climbs \SI{25}{m}, and glides that height off in the tailwind. The
+near its minimum speed in the lift, climbs \SI{26}{m}, and glides that height off in the tailwind. The
 line MPC holds the line, so it turns the lift into speed it then loses to drag, and flies $V_C$ into
 the headwind. The energy MPC arrives with 22\% less fair energy, closely following the shape of the
 optimum.
@@ -346,9 +346,9 @@ optimum.
 \textbf{Rising then sinking air (Fig.~\ref{fig:street}).} The energy MPC slows down and climbs in each
 column of rising air, then speeds up to about \SI{19}{m/s} to cross the sinking air quickly, keeping
 most of its height. The line MPC must dive in the rising air and add throttle in the sinking air to
-stay on the line. The energy MPC saves 25.5\%, 84\% of the optimum's saving.
+stay on the line. The energy MPC saves 25.6\%, 84\% of the optimum's saving.
 
-\textbf{Wind shear (Fig.~\ref{fig:shear}).} Here the energy MPC saves only 6.6\%, by flying faster into
+\textbf{Wind shear (Fig.~\ref{fig:shear}).} Here the energy MPC saves only 6.8\%, by flying faster into
 the headwind (\SI{14.8}{m/s} on average), while the optimum saves 24\% by descending \SI{65}{m} to where
 the headwind is only 2--\SI{3}{m/s} and climbing back near the goal. Our controller has no way to find
 this. It only measures the wind where the aircraft is, and both its energy-per-meter target and its
@@ -368,7 +368,7 @@ flights, sorted.}
 \end{figure}
 
 \textbf{Test set.} On the 69 unseen flights the energy MPC saves 12.5\% on average
-(Fig.~\ref{fig:test}), less than the 19.3\% on the tuning set but with the same pattern: most where
+(Fig.~\ref{fig:test}), less than the 19.4\% on the tuning set but with the same pattern: most where
 there is vertical air to use, little where there is only horizontal wind. Only three flights lose
 more than 1\%, all in still air with noise and a goal above or below the start: there is nothing to
 gain from the wind, and the straight line spreads the climb or descent slightly better. Every flight
@@ -385,7 +385,7 @@ angle-of-attack smoothing removes this.}
 \end{figure}
 When the goal is below and the air is rising, the energy MPC holds its height as long as it can and
 rides the upper edge of the goal cone. With the line MPC's smoothing it did not settle there: its
-climb angle oscillated about once a second and it touched the cone edge dozens of times
+climb angle oscillated every second or so and it touched the cone edge about two dozen times
 (Fig.~\ref{fig:cone}). A stronger funnel did not help, so the cause is the steep penalty at the cone
 edge. Halving the allowed change in $\alpha$ per step in Bryson's rule (four times $r_\alpha$) damps
 the motion: over 14 flights that reach the cone, edge touches fell by about 70\% with no energy lost.
@@ -404,11 +404,11 @@ start.
 \textbf{Next steps.}
 \begin{itemize}
 \item A wind forecast beyond the horizon, used in a terminal cost to value altitude; the headwind-shear
-case shows this is worth up to 18\%.
+case shows this is worth up to 17\%.
 \item A Kalman filter for the wind measurement once sensor noise and turbulence are added.
 \item Motor lag, battery resistance and fast pitch motion in the model, so they replace the smoothing
 weights.
-\item Re-tuning against the line MPC (in progress) and a larger test set.
+\item A larger test set, with more flights to goals above and below the start.
 \end{itemize}
 
 \section*{Acknowledgment}
