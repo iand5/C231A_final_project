@@ -13,9 +13,9 @@ re-planned every 0.5 s):
   funnel and a goal cone.
 
 Neither controller is given the wind field: both only measure the wind where the plane is. Some flights
-add slowly drifting noise to the wind. In 13 wind cases the energy MPC saves 11–40% of the (fair)
-battery energy when there is rising or sinking air to use and 2–7% in horizontal wind; on 69 unseen
-test flights it saves 12.5% on average.
+add slowly drifting noise to the wind. In 13 wind cases the energy MPC uses 11–40% less battery
+when there is rising or sinking air to use and 3–6% less in horizontal wind; on 69 test flights not used
+for tuning it uses 12% less on average.
 
 **Start here**
 

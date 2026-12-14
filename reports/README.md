@@ -7,5 +7,5 @@ The figures come from the saved flights in `results/final_cases/` (videos `<case
 there are useful for the presentation video). The model, controllers and all numbers are explained in
 `docs/model_and_mpc.md`.
 
-Still to fill in: the YouTube link in the author block. The knob values and numbers are from the final
+Presentation video: https://youtu.be/feZ7Xd5SMFY. The knob values and numbers are from the final
 tuning run (run 3).

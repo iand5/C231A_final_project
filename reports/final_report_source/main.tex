@@ -9,46 +9,52 @@
 \usepackage{siunitx}
 \usepackage[hidelinks]{hyperref}
 \usepackage{cite}
+% Only for XeTeX/tectonic builds (Overleaf's pdfLaTeX skips this): Times with real italics and bold
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\fi
 \sisetup{detect-all}
 \newcommand{\figdir}{figures}
 
 \begin{document}
 
-\title{Energy-Aware Model Predictive Control of a Small Fixed-Wing UAV in Vertical Wind}
+\title{Energy-Aware MPC for a Small Fixed-Wing UAV}
 
 \author{\IEEEauthorblockN{Ian Doud, Dillon Alcouffe, Eric Lee, Landon Krivanec, Yuki Kin}
 \IEEEauthorblockA{ME C231A / EE C220B, Fall 2026\\
-Video: \url{https://youtu.be/XXXXXXXX} \quad
+Video: \url{https://youtu.be/feZ7Xd5SMFY} \quad
 Code: \url{https://github.com/iand5/C231A_final_project}}}
 
 \maketitle
 
 \begin{abstract}
-A small electric aircraft flying through rising and sinking air can save battery energy by riding
-the lift and speeding up through the sink. A controller that holds a straight path at a fixed speed
-cannot do this. We compare two nonlinear model predictive controllers (MPCs) on a \SI{3.4}{kg}
-Skywalker X8 flying wing. The \emph{line MPC} follows the straight line to the goal at the best
-still-air speed. The \emph{energy MPC} picks, at every step, the airspeed and climb angle that use the
-least battery energy per meter of ground, counting height gained from rising air as energy saved. Both
-plan \SI{10}{s} ahead and re-plan every \SI{0.5}{s}. Neither is given the wind field: each only
-measures the wind where the aircraft is, and some flights add slowly drifting noise to the wind. In 13 hand-built wind cases the energy MPC saves 11--40\% of the battery energy when there
-is rising or sinking air to use, and 2--7\% in horizontal wind. In the vertical-wind cases this is
-81--95\% of what a planner with perfect knowledge of the whole trip could save. On 69 unseen test
-flights it saves 12.5\% on average; its worst flight uses 5.1\% more.
+A small electric aircraft can fly farther on its battery by adapting to the wind: riding rising air,
+speeding up through sinking air and into a headwind, and slowing down with a tailwind. A controller that
+holds an objective path at a fixed speed cannot do this. We compare two nonlinear model predictive
+controllers (MPCs) on a Skywalker X8 flying wing in simulation. The \textit{line} MPC flies straight to the
+goal at the best still-air speed. The \textit{energy} MPC picks, at every step, the airspeed and climb angle
+that use the least battery per meter of ground, while counting height gained as energy saved. Both only measure
+the wind where the aircraft is. The \textit{energy} MPC saves the most in rising or sinking air, where it captures
+most of what a planner with perfect knowledge of the wind could save, and less in horizontal wind. On 69
+test flights not used for tuning, it uses 12\% less battery than the \textit{line} MPC on average, with 48\% saved on the best 5\%, and 7\% more on the worst 5\%. The best strategy and tuning depend heavily on the flight regime: aircraft size, altitude, terrain, and weather all change which winds matter and how long they last.
 \end{abstract}
 
 %---------------------------------------------------------------------------%
 \section{Introduction}
 %---------------------------------------------------------------------------%
-Small electric UAVs are limited by their batteries, and the air around them is rarely still. Glider
-pilots have long used this: they fly slower in rising air and faster through sinking air and into a
-headwind, a rule known as MacCready's \emph{speed-to-fly}~\cite{maccready}. Small UAVs have gained
+Small electric UAVs are limited by their batteries, and the air they fly in is rarely still:
+near the ground, terrain, surface heating and weather create rising and sinking air, gusts and wind shear. Glider
+pilots have long used this: they fly slower in rising air and faster through sinking air, a rule
+known as MacCready's \emph{speed-to-fly}~\cite{maccready}, and they also speed up into a headwind to glide
+farther. Small UAVs have gained
 hours of flight time from thermals~\cite{allen} and energy from gusts~\cite{langelaan}, but these
 methods usually sit in a separate guidance layer. We ask whether a single MPC, the standard tool for
 flying within limits~\cite{borrelli}, can do the same while still reaching a goal:
 
-\emph{Can an MPC that picks its airspeed and climb angle to use the least energy per meter reach a
-goal on less energy than an MPC that flies straight to the goal at the best still-air speed, when
+\emph{Can an MPC that picks its airspeed and climb angle to use the least battery per meter reach the
+goal on less battery than an MPC that flies straight to the goal at the best still-air speed, when
 neither knows the wind ahead and both only measure the wind where the aircraft is?}
 
 \textbf{Contributions.}
@@ -57,7 +63,7 @@ neither knows the wind ahead and both only measure the wind where the aircraft i
 climb-angle targets for a nonlinear MPC, plus a soft altitude funnel so the aircraft still reaches the
 goal height.
 \item A fair comparison: both controllers share the model, limits, solver and goal state cost, and
-are scored on battery energy corrected for the height and speed they arrive with.
+are compared on battery used, with a check that corrects for the height and speed they arrive with.
 \item Tuning on one set of flights and testing on a separate set, with noise added to the wind.
 \end{itemize}
 
@@ -95,7 +101,9 @@ T &= \rho S_p\eta_p V_d(V_d - V), \qquad V_d = V+\delta_t(k_m-V),\\
 P_b &= \frac{1}{\eta_0}\Big(TV + \tfrac12 T(V_d - V)\Big).
 \end{aligned}
 \end{equation}
-In still air the best-range speed is $V_C = \SI{12.35}{m/s}$.
+Here $\eta_0 = 0.6$ is an assumed constant, not a measured one. It is a placeholder for a more detailed
+battery-to-thrust efficiency model, in which the battery, speed controller, motor and propeller blade
+losses would change with throttle and airspeed. In still air the best-range speed is $V_C = \SI{12.35}{m/s}$.
 
 \textbf{Wind and noise.} Each case has a smooth wind field $w_f(x,z)$ built from simple pieces:
 uniform wind, columns of rising or sinking air, shear and fronts. On some flights we add noise:
@@ -127,11 +135,11 @@ Limits & $\alpha\in[-10^\circ,12^\circ]$, $V\in[10.9, 28]$ m/s,\\
  & $|\gamma|\le30^\circ$, $|q|\le\SI{20}{\degree/s}$\\
 Goal & $r_G = \SI{1}{m}$, cone slope $c = 0.1$\\
 Slack weight & $\rho = 10^4$\\
-Smoothing & $r_t = 100$; $r_\alpha = 2\times10^4$ (line),\\
- & $r_\alpha = 8\times10^4$ (energy)\\
-Line MPC & $Q = \mathrm{diag}(2000, 50, 2000)$, band \SI{0.5}{m}\\
-Energy MPC (tuned) & $Q_e = \mathrm{diag}(64, 1998)$, $k = 2.0$, $c_f = 0.047$,\\
- & $q_f = 0.13$, $\epsilon_e = \SI{0.14}{J/m}$, $\eta$ window \SI{3}{s}\\
+Smoothing & $r_t = 100$; $r_\alpha = 2\times10^4$ (\textit{line}),\\
+ & $r_\alpha = 8\times10^4$ (\textit{energy})\\
+\textit{Line} MPC & $Q = \mathrm{diag}(2000, 50, 2000)$, band \SI{0.5}{m}\\
+\textit{Energy} MPC (tuned) & $Q_e = \mathrm{diag}(64, 1998)$, $k = 2.0$, $c_f = 0.047$,\\
+ & $q_f = 0.13$, $\epsilon_e = \SI{0.14}{J/m}$, $n_\eta = 6$ (\SI{3}{s})\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -149,8 +157,10 @@ Every $\Delta t$, each controller measures the state $s(t)$ and wind $\bar w$ an
 and applies $u_0$. The model $f_d$ is an RK4 step (five substeps) with the measured wind held
 constant over the horizon. $\mathcal U$ bounds the throttle, its change per step and the pitch rate;
 $g$ bounds $\alpha$, $V$, $z$ and $\gamma$ (Table~\ref{tab:settings}). The problem is built in
-CasADi~\cite{casadi} and solved by IPOPT~\cite{ipopt}, warm-started from the previous plan; a median
-solve takes \SI{46}{ms}.
+CasADi~\cite{casadi} and solved by IPOPT~\cite{ipopt}, warm-started from the previous plan. A median
+solve takes 6 IPOPT iterations for the \textit{line} MPC and 8 for the \textit{energy} MPC (at most 14 for
+either). On a laptop (Intel Core Ultra 9 285H, 10 flights in parallel) this is \SI{25}{ms} and \SI{30}{ms},
+about 5--6\% of the \SI{0.5}{s} between solves.
 
 \textbf{Goal cone.} Since the aircraft cannot turn back, the altitude gap to the goal must stay small
 enough to close:
@@ -165,21 +175,23 @@ past one.
 \begin{equation}
 J_{\text{smooth}} = \sum_{k=0}^{N-1} r_t\,(\delta_{t,k}-\delta_{t,k-1})^2 + r_\alpha\,(\alpha_{k+1}-\alpha_k)^2,
 \end{equation}
-standing in for effects the model leaves out (motor lag, battery resistance, fast pitch motion). The
+which stops wasteful pitching and throttle jumps that would wear the motor. It stands in for effects the
+model leaves out (motor lag, battery resistance, fast pitch motion). The
 weights come from Bryson's rule $r = 1/\Delta u_{max}^2$~\cite{bryson} rather than tuning.
 
 \textbf{Goal state.} Near the goal both controllers are pulled to the goal altitude, $V_C$ and level
-flight, so they arrive in similar states:
+flight, so they arrive in similar states and their battery use can be compared:
 \begin{equation}
 \begin{aligned}
 J_{\text{goal state}} = \sum_{k=1}^{N} \Big(&50\,\phi_{15}\,(z_k-z_G)^2\\
 &+ \phi_{40}\big(20(V_k-V_C)^2 + 20\,\dot z_k^2\big)\Big),
 \end{aligned}
 \end{equation}
-with $\phi_L = \exp(-((x_G-x_k)/L)^2)$, which is near zero far from the goal.
+with $\phi_L = \exp(-((x_G-x_k)/L)^2)$, which is near zero far from the goal. The pull is
+soft, so small differences remain (in the headwind case the \textit{energy} MPC arrives at \SI{14.3}{m/s}).
 
 \subsection{Line MPC}
-The line MPC follows the straight line from start to goal at $V_C$ and ignores the wind. With
+The \textit{line} MPC follows the straight line from start to goal at $V_C$ and ignores potential energy gains from the wind. With
 $z_{line}(x)$ and slope angle $\gamma_{line}$ of that line, it tracks
 \begin{equation}
 \tilde s_k = [z_k - z_{line}(x_k),\ V_k - V_C,\ \gamma_k-\gamma_{line}]^\top,
@@ -192,20 +204,23 @@ within a narrow band around the line as a soft limit. To hold the line in rising
 throttle and dive, turning the free height into speed; in sinking air it must add throttle.
 
 \subsection{Energy MPC}
-Before each solve, the energy MPC finds the airspeed and climb angle that use the least battery
+Before each solve, the \textit{energy} MPC finds the airspeed and climb angle that use the least battery
 energy per meter of ground in the measured wind $\bar w$:
 \begin{equation}
 e(V,\gamma) = \frac{P_b(V,\gamma) - mg\,(V\sin\gamma + \bar w_z)/\eta}{V\cos\gamma + \bar w_x}.
 \label{eq:e}
 \end{equation}
 The denominator is the ground speed. The numerator is the battery power for steady flight, minus a
-credit for the height gained by climbing or by rising air. The rate $\eta$ converts height into
-battery energy: it is the motor's marginal efficiency $d(TV)/dP_b$ at the best speed for the measured
-wind, averaged over a short window. This one formula gives the speed-to-fly behavior: $V_C$ in still
+credit for the height gained by climbing or by rising air. The rate $\eta = d(TV)/dP_b$ is the
+exchange rate between battery energy and height: the extra useful thrust power per extra watt of battery
+power. It is recomputed at every step at the best speed for the measured wind, because motor efficiency
+changes with the wind, and averaged over the last $n_\eta$ steps. This one formula gives the speed-to-fly behavior: $V_C$ in still
 air, slower in rising air so the air lifts the aircraft, faster through sinking air and into a
 headwind. Each $\gamma$ keeps its best speed $V^*(\gamma)$; among the $\gamma$ whose cost is within
 $\epsilon_e$ of the minimum, the one whose ground path points most nearly at the goal is the target
-$(V^*,\gamma^*)$. The MPC then tracks it:
+$(V^*,\gamma^*)$. This is a small optimization nested inside the MPC. To save
+solve time, the battery power $P_b(V,\gamma)$ for steady flight is computed in advance on a grid. The MPC
+then tracks the target:
 \begin{equation}
 \begin{aligned}
 \hat s_k &= [V_k - V^*,\ \gamma_k - \gamma^*]^\top,\\
@@ -225,15 +240,15 @@ Inside the funnel altitude is free, so the aircraft keeps the height it gains fr
 %---------------------------------------------------------------------------%
 \section{Test Setup, Scoring and Tuning}\label{sec:setup}
 %---------------------------------------------------------------------------%
-\textbf{Scoring.} Battery energy alone would reward arriving low or slow, so we compare \emph{fair
-energy}: battery energy $E_b$ corrected for the change in stored energy $E = \tfrac12 mV^2 + mgz$.
-The change the goal requires, $\Delta E_{req}$, is priced the same for both controllers; any surplus
-is priced so that it never pays:
+\textbf{Scoring.} Our main result is the \emph{battery saved}: how much less battery energy $E_b$ the
+\textit{energy} MPC uses than the \textit{line} MPC on the same flight. Battery use alone would reward arriving low or
+slow, so we also report \emph{fair energy}, which corrects $E_b$ for the change in stored energy
+$E = \tfrac12 mV^2 + mgz$ and is what we tune on. The change the goal requires, $\Delta E_{req}$, is
+priced the same for both controllers; any surplus is priced so that it never pays:
 \begin{equation}
 E_{fair} = E_b - \frac{\Delta E_{req}}{0.45} - \frac{\Delta E - \Delta E_{req}}{\eta_\pm},
 \end{equation}
-with $\eta_+ = 0.50$ for a surplus and $\eta_- = 0.40$ for a deficit. Savings are against the line
-MPC. A flight is \emph{clean} if it reaches the goal and spends at most \SI{0.5}{s} outside a limit.
+with $\eta_+ = 0.50$ for a surplus and $\eta_- = 0.40$ for a deficit. A flight is \emph{clean} if it reaches the goal and spends at most \SI{0.5}{s} outside a limit.
 
 \textbf{Trip optimum.} As a best case we solve one open-loop problem over the whole trip with the
 true wind known everywhere (on the earlier model with $\alpha$ as input):
@@ -245,8 +260,8 @@ true wind known everywhere (on the earlier model with $\alpha$ as input):
 & \text{the same limits and goal cone},
 \end{aligned}
 \end{equation}
-with $n = 240$ steps of free length $h$, from trim to level flight at $V_C$ at the goal. It is a lower
-bound no controller can beat.
+with $n = 240$ steps of free length $h$, from trim to level flight at $V_C$ at the goal. It is the best
+possible flight to that final state.
 
 \textbf{Flights.}
 \begin{itemize}
@@ -259,44 +274,48 @@ longer routes, and flights with wind noise.
 with new noise, and level-goal flights without vertical wind.
 \end{itemize}
 
-\textbf{Tuning.} Seven settings of the energy MPC ($c_f$, $q_f$, $\epsilon_e$, the $\eta$ window,
-$Q_e$ and $k$) were tuned with Bayesian optimization (Optuna~\cite{optuna}), minimizing
+\textbf{Tuning and overfitting.} Seven settings of the \textit{energy} MPC were tuned: the two weights in $Q_e$, the
+scale $k$ of $P_e$, the funnel slope $c_f$ and weight $q_f$, the tie tolerance $\epsilon_e$ and the $\eta$
+window $n_\eta$. Every trial flies the whole tuning set, which is slow, so we used Bayesian optimization
+(Optuna~\cite{optuna}, 160 trials), which needs few trials. It minimizes
 \begin{equation}
 J = -\overline{s_i} + 2\,\overline{\max(-s_i,0)} + \text{(fraction not clean)}
 \end{equation}
-over the tuning flights, where $s_i$ is the saving on flight $i$ and a miss counts as $s_i = -1$, so a
-loss weighs three times a gain. The smoothing weights were kept fixed: tuning them only lowers them,
-since the simulator cannot see what jerky inputs cost. The tuned values are in
-Table~\ref{tab:settings}.
+over the tuning flights, where $s_i$ is the fair-energy saving on flight $i$ and a miss counts as $s_i = -1$, so a
+loss weighs three times a gain. The risk is fitting our own wind cases, or exploiting what the
+simulator leaves out. So losses count more than gains, the smoothing weights stay fixed (tuning only
+lowers them, since the simulator cannot see what jerky inputs cost), and we test on flights not used for tuning. One
+risk remains: both sets use the same simulator. The tuned values are in Table~\ref{tab:settings}.
 
 %---------------------------------------------------------------------------%
 \section{Results}\label{sec:results}
 %---------------------------------------------------------------------------%
 \begin{table}[t]
 \centering
-\caption{Fair-energy saving against the line MPC in the 13 main cases (level goal, no wind
-noise). Share is the energy MPC's saving divided by the optimum's. Every flight reached the goal
-with no limit broken.}
+\caption{Battery saved against the \textit{line} MPC in the 13 main cases (level goal, no wind noise). ``Fair''
+corrects for arrival height and speed; share is the fair saving divided by the optimum's. Every flight
+reached the goal with no limit broken.}
 \label{tab:main}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrr@{}}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Case & Line MPC [J] & Energy MPC & Optimum & Share\\
+ & \textit{Line} MPC & \multicolumn{2}{c}{Battery saved} & \multicolumn{2}{c@{}}{Fair energy}\\
+Case & [J] & \textit{Energy} & Optimum & Saved & Share\\
 \midrule
-still air & 7655 & 0.0\% & 0.0\% & --\\
-headwind \SI{6}{m/s} & 14888 & 7.3\% & 7.7\% & 95\%\\
-tailwind \SI{8}{m/s} & 4647 & 1.7\% & 1.9\% & 91\%\\
-thermal & 5211 & \textbf{39.6\%} & 44.4\% & 89\%\\
-downdraft & 12835 & \textbf{11.4\%} & 12.1\% & 95\%\\
-shear, head & 14888 & 6.8\% & 24.2\% & 28\%\\
-shear, tail & 5152 & 1.2\% & 2.9\% & 39\%\\
-front & 10139 & 2.7\% & 4.3\% & 64\%\\
-front + lift late & 8947 & 7.9\% & 10.7\% & 74\%\\
-front + lift early & 7410 & \textbf{22.9\%} & 27.2\% & 84\%\\
-street & 9460 & \textbf{25.6\%} & 30.4\% & 84\%\\
-lee wave & 11927 & \textbf{25.1\%} & 30.9\% & 81\%\\
-mixed & 7952 & \textbf{21.7\%} & 25.5\% & 85\%\\
+still air & 7655 & 0.0\% & 0.0\% & 0.0\% & --\\
+headwind \SI{6}{m/s} & 14888 & 6.0\% & 7.7\% & 7.3\% & 95\%\\
+tailwind \SI{8}{m/s} & 4647 & 3.4\% & 1.9\% & 1.7\% & 91\%\\
+thermal & 5211 & \textbf{39.5\%} & 44.4\% & 39.6\% & 89\%\\
+downdraft & 12835 & \textbf{11.5\%} & 12.1\% & 11.4\% & 95\%\\
+shear, head & 14888 & 5.5\% & 24.2\% & 6.8\% & 28\%\\
+shear, tail & 5152 & 2.4\% & 2.9\% & 1.2\% & 39\%\\
+front & 10139 & 3.4\% & 4.3\% & 2.7\% & 64\%\\
+front + lift late & 8947 & 8.7\% & 10.7\% & 7.9\% & 74\%\\
+front + lift early & 7410 & \textbf{23.8\%} & 27.2\% & 22.9\% & 84\%\\
+street & 9460 & \textbf{25.5\%} & 30.4\% & 25.6\% & 84\%\\
+lee wave & 11948 & \textbf{24.0\%} & 31.0\% & 25.1\% & 81\%\\
+mixed & 7952 & \textbf{22.4\%} & 25.5\% & 21.7\% & 85\%\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -306,8 +325,7 @@ mixed & 7952 & \textbf{21.7\%} & 25.5\% & 85\%\\
 \includegraphics[width=\columnwidth]{\figdir/mixed_case.pdf}
 \caption{Mixed case: a \SI{5}{m/s} headwind that turns into a tailwind at \SI{900}{m}, with rising air
 at \SI{500}{m}. Background: vertical wind (green rising, brown sinking); arrows: horizontal wind;
-dotted: goal cone. Bottom: fair energy used so far (battery energy minus the stored energy gained,
-priced at 0.45), which falls while the wind lifts the aircraft.}
+dotted: goal cone. Bottom: battery used so far.}
 \label{fig:mixed}
 \end{figure}
 
@@ -331,84 +349,112 @@ weaker wind; both MPCs stay at the goal altitude.}
 \textbf{Main cases.} Table~\ref{tab:main} gives the results.
 \begin{itemize}
 \item \emph{Rising or sinking air early in the trip} (thermal, downdraft, early front, street, lee
-wave, mixed): the energy MPC saves 11--40\%, which is 81--95\% of the optimum's saving.
-\item \emph{Horizontal wind}: it saves 2--7\% by flying the speed-to-fly instead of $V_C$.
-\item \emph{Lift close to the goal}: only 7.9\%, since it must lose the height again before arriving.
-\item \emph{Wind that changes with height}: only 1--7\%, against 3--24\% for the optimum.
+wave, mixed): the \textit{energy} MPC uses 11--40\% less battery, about 80--95\% of the best possible saving.
+\item \emph{Horizontal wind}: it saves 3--6\% by flying the speed-to-fly instead of $V_C$. The tailwind
+saving looks larger than the optimum's only because the \textit{energy} MPC arrives slower; fair energy corrects this.
+\item \emph{Lift close to the goal}: only 8.7\%, since it must lose the height again before arriving.
+\item \emph{Wind that changes with height}: only 2--6\%, against 3--24\% for the optimum.
 \end{itemize}
 
-\textbf{Mixed case (Fig.~\ref{fig:mixed}).} The energy MPC flies faster into the headwind, slows to
+\textbf{Mixed case (Fig.~\ref{fig:mixed}).} The \textit{energy} MPC flies faster into the headwind, slows to
 near its minimum speed in the lift, climbs \SI{26}{m}, and glides that height off in the tailwind. The
-line MPC holds the line, so it turns the lift into speed it then loses to drag, and flies $V_C$ into
-the headwind. The energy MPC arrives with 22\% less fair energy, closely following the shape of the
+\textit{line} MPC holds the line, so it turns the lift into speed it then loses to drag, and flies $V_C$ into
+the headwind. The \textit{energy} MPC uses 22\% less battery, closely following the shape of the
 optimum.
 
-\textbf{Rising then sinking air (Fig.~\ref{fig:street}).} The energy MPC slows down and climbs in each
+\textbf{Rising then sinking air (Fig.~\ref{fig:street}).} The \textit{energy} MPC slows down and climbs in each
 column of rising air, then speeds up to about \SI{19}{m/s} to cross the sinking air quickly, keeping
-most of its height. The line MPC must dive in the rising air and add throttle in the sinking air to
-stay on the line. The energy MPC saves 25.6\%, 84\% of the optimum's saving.
+most of its height. The \textit{line} MPC must dive in the rising air and add throttle in the sinking air to
+stay on the line. The \textit{energy} MPC uses 25.5\% less battery, 84\% of the
+best possible saving.
 
-\textbf{Wind shear (Fig.~\ref{fig:shear}).} Here the energy MPC saves only 6.8\%, by flying faster into
+\textbf{Wind shear (Fig.~\ref{fig:shear}).} Here the \textit{energy} MPC saves only 5.5\%, by flying faster into
 the headwind (\SI{14.8}{m/s} on average), while the optimum saves 24\% by descending \SI{65}{m} to where
-the headwind is only 2--\SI{3}{m/s} and climbing back near the goal. Our controller has no way to find
-this. It only measures the wind where the aircraft is, and both its energy-per-meter target and its
-prediction assume that wind holds everywhere, at every altitude. To it, descending only gives away
-height; it cannot see that the wind is better below (or, in a tailwind shear, above). Even with the
-wind field, a \SI{10}{s} horizon (about \SI{150}{m} of ground) is far too short to show the payoff of
-a dive that spans most of the route. Using this needs an estimate of how the wind changes with height, for
-example from a forecast or from the wind measured on earlier climbs and descents, priced in a terminal
-cost beyond the horizon.
+the headwind is only 2--\SI{3}{m/s} and climbing back near the goal. Our controller cannot find
+this: it only measures the wind where the aircraft is, and assumes that wind holds at every altitude. To
+it, descending only gives away height. Even with the wind field, a \SI{10}{s} horizon (about \SI{150}{m}
+of ground) is too short to show the payoff of a dive that spans most of the route. Using shear needs a
+wind prediction model, for example from a forecast or from the wind measured on earlier climbs and
+descents. That is a separate problem from the controller.
+
+\textbf{Why the cost needs $\eta$ (Fig.~\ref{fig:eta}).} With $\eta = 1$, a joule of height counts the same
+as a joule of battery, although the motor needs about two joules of battery to buy it back. The plane then
+dives early to save battery and pays more to climb back: 17\% more battery in the mixed case and 8\% more
+in still air. It used more battery in 10 of the 11 cases we tried (2\% less in the lee wave). A fixed
+$\eta = 0.45$ did about as well as recomputing it, so the price has to be about right, not exact.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{\figdir/eta_case.pdf}
+\caption{Mixed case with and without $\eta$ in the cost. Without it the \textit{energy} MPC trades height away
+early and pays more battery to climb back.}
+\label{fig:eta}
+\end{figure}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{\figdir/test_savings.pdf}
-\caption{Held-out test set: saving of the tuned energy MPC against the line MPC on each of the 69
-flights, sorted.}
+\caption{Test set: battery saved against the \textit{line} MPC on each of the 69 test flights, none used for tuning. Below zero the
+\textit{energy} MPC used more.}
 \label{fig:test}
 \end{figure}
 
-\textbf{Test set.} On the 69 unseen flights the energy MPC saves 12.5\% on average
-(Fig.~\ref{fig:test}), less than the 19.4\% on the tuning set but with the same pattern: most where
-there is vertical air to use, little where there is only horizontal wind. Only three flights lose
-more than 1\%, all in still air with noise and a goal above or below the start: there is nothing to
-gain from the wind, and the straight line spreads the climb or descent slightly better. Every flight
-reached the goal; two spent longer than the allowed \SI{0.5}{s} outside the goal cone.
+\textbf{Test set.} On the 69 test flights, none used for tuning, the \textit{energy} MPC uses 12.0\% less battery on average (12.5\% in
+fair energy; Fig.~\ref{fig:test}), less than the 21.0\% on the tuning set but with the same pattern: most
+where there is vertical air to use, little where there is only horizontal wind. It uses less battery on 59
+of the 69 flights. Every flight reached the goal; two spent longer than the allowed \SI{0.5}{s} outside the
+goal cone.
+
+\textbf{Worst flights.} The five largest losses are all in still air with wind noise and a goal
+\SI{50}{m} above or below the start. In the worst one the noise acts as about \SI{0.7}{m/s} of sinking air for
+the first two thirds of the trip. The \textit{energy} MPC speeds up from 12.3 to about \SI{15}{m/s} to get through it,
+but the sink changes with time, not place, and fades on its own. The slower \textit{line} MPC flies its last
+\SI{500}{m} in nearly calm air, so the extra speed is wasted: 9.1\% more battery (5.1\% in fair energy, since
+the \textit{line} MPC also arrives slower). When the \textit{energy} MPC ignores the vertical wind on this flight the loss is
+only 0.5\%, and in a steady \SI{0.6}{m/s} sink it uses 1.5\% less battery than the \textit{line} MPC. Reacting to
+the local wind pays when the wind lasts.
 
 \subsection{Oscillation along the goal cone}\label{sec:cone}
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{\figdir/cone_damping.pdf}
+\includegraphics[width=0.82\columnwidth]{\figdir/cone_damping.pdf}
 \caption{Rising air with the goal \SI{50}{m} below: distance inside the goal cone and climb angle.
-With the line MPC's smoothing the energy MPC bounces along the cone edge; four times the
+With the \textit{line} MPC's smoothing the \textit{energy} MPC bounces along the cone edge; four times the
 angle-of-attack smoothing removes this.}
 \label{fig:cone}
 \end{figure}
-When the goal is below and the air is rising, the energy MPC holds its height as long as it can and
-rides the upper edge of the goal cone. With the line MPC's smoothing it did not settle there: its
-climb angle oscillated every second or so and it touched the cone edge about two dozen times
-(Fig.~\ref{fig:cone}). A stronger funnel did not help, so the cause is the steep penalty at the cone
-edge. Halving the allowed change in $\alpha$ per step in Bryson's rule (four times $r_\alpha$) damps
-the motion: over 14 flights that reach the cone, edge touches fell by about 70\% with no energy lost.
-Much stronger smoothing made the aircraft too slow to respond to gusts.
+When the goal is below and the air is rising, the \textit{energy} MPC rides the upper edge of the goal cone. With
+the \textit{line} MPC's smoothing its climb angle oscillated every second or so, and it touched the cone edge about
+two dozen times (Fig.~\ref{fig:cone}). A stronger funnel did not help, so the cause is the steep penalty at
+the edge. Halving the allowed change in $\alpha$ per step (four times $r_\alpha$) damps the motion: over 14
+flights that reach the cone, edge touches fell by about 70\% with no energy lost. Much stronger smoothing
+made the aircraft too slow to respond to gusts.
 
 %---------------------------------------------------------------------------%
 \section{Conclusion and Future Work}
 %---------------------------------------------------------------------------%
-An MPC that targets the airspeed and climb angle with the least battery energy per meter saves
-11--40\% over a line-following MPC when there is rising or sinking air to use, and 2--7\% in
-horizontal wind. With only a \SI{10}{s} horizon and the wind measured at the aircraft, it gets most of
-the saving of a planner that knows the whole trip. On unseen winds and routes with wind noise it
-saves 12.5\% on average. Its few losses, up to 5\%, come in still air with a goal above or below the
-start.
+An MPC that targets the airspeed and climb angle with the least battery energy per meter uses 11--40\%
+less battery than a line-following MPC when there is rising or sinking air to use, and 3--6\% less in
+horizontal wind. On test flights not used for tuning it uses 12.0\% less on average. Its largest losses, up to 9\%,
+come when it reacts to sinking air that does not last.
+
+\textbf{Lessons learned.}
+\begin{itemize}
+\item In most winds, reacting to the local wind captures most of the possible saving.
+\item Height must be priced correctly, or the plane trades it away.
+\item A fair comparison needs both controllers to arrive in the same state.
+\item A simulator only punishes what it models.
+\item Both controllers solve in similar times.
+\end{itemize}
 
 \textbf{Next steps.}
 \begin{itemize}
-\item A wind forecast beyond the horizon, used in a terminal cost to value altitude; the headwind-shear
-case shows this is worth up to 17\%.
-\item A Kalman filter for the wind measurement once sensor noise and turbulence are added.
-\item Motor lag, battery resistance and fast pitch motion in the model, so they replace the smoothing
-weights.
-\item A larger test set, with more flights to goals above and below the start.
+\item Solve times on realistic onboard hardware.
+\item Wind prediction, to take advantage of shear.
+\item A Kalman filter for the wind measurement.
+\item More varied and realistic winds, to avoid overfitting.
+\item More accurate motor and battery dynamics.
+\item A full 3D, 6-DOF model, which could open up dynamic soaring.
 \end{itemize}
 
 \section*{Acknowledgment}
