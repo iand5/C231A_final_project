@@ -21,6 +21,7 @@ test flights it saves 12.5% on average.
 
 | What | Where |
 |---|---|
+| Presentation video (YouTube) | [youtu.be/feZ7Xd5SMFY](https://youtu.be/feZ7Xd5SMFY) |
 | Report (PDF) | [reports/final_report.pdf](reports/final_report.pdf) (LaTeX source in [reports/final_report_source/](reports/final_report_source/)) |
 | Model, controllers, every number | [docs/model_and_mpc.md](docs/model_and_mpc.md) |
 | Flight videos and charts, 13 cases | [results/final_cases/](results/final_cases/) (`<case>_final.mp4`, `<case>_final_flight.png`) |
