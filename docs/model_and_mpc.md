@@ -27,7 +27,7 @@ sets ([Section 4.3](#43-tuning)). Its state is
 $s = [x,\ z,\ V,\ \gamma,\ \theta]$ (distance, altitude, airspeed, climb angle, pitch angle) and the
 controller sets $u = [\delta_t,\ q]$ (throttle, pitch rate). The angle of attack follows from the
 state, $\alpha = \theta - \gamma$. Both controllers re-plan every 0.5 s over the next 10 s with the same
-model, limits, arrival pull and solver (CasADi + IPOPT); they differ in what they track.
+model, limits, goal state cost and solver (CasADi + IPOPT); they differ in what they track.
 
 | | [1. Line MPC](#1-line-following-mpc-the-straight-line-at-cruise-speed) | [2. Energy MPC](#2-energy-mpc-choose-speed-and-climb-angle-from-the-energy-per-meter) |
 |---|---|---|
@@ -40,8 +40,8 @@ model, limits, arrival pull and solver (CasADi + IPOPT); they differ in what the
 The line MPC is the one to beat and the one the tuning compares against. Both run with
 `python -m experiments.main_pair --eta final` ([Section 4.1](#41-main-cases)).
 
-Flights are scored by their **fair energy**: battery energy corrected for height and speed gained or
-lost ([Section 4](#4-how-a-flight-is-scored)). The plane model, wind, forces and battery are defined
+Results are given as **battery used**, with **fair energy** (battery energy corrected for height and speed
+gained or lost, [Section 4](#4-how-a-flight-is-scored)) as a check; the tuning uses fair energy. The plane model, wind, forces and battery are defined
 in Sections [5](#5-plane-model) to [8](#8-predicting-ahead).
 
 ---
@@ -74,7 +74,7 @@ J = \underbrace{\sum_{k=1}^{N-1} \tilde s_k^\top Q\,\tilde s_k}_{J_{track}}
 + \underbrace{\sum_{k=0}^{N-1} \big( r_t\,\Delta\delta_{t,k}^2 + r_\alpha\,\Delta\alpha_k^2 \big)}_{J_{smooth}}
 ```
 
-with $J_{\text{goal state}}$ as in [Section 3.1](#31-arrival-pull-both-controllers). The parts, one at a time:
+with $J_{\text{goal state}}$ as in [Section 3.1](#31-goal-state-cost-both-controllers). The parts, one at a time:
 
 ### 1.1 The line
 
@@ -208,7 +208,7 @@ J = \underbrace{\sum_{k=1}^{N-1} \hat s_k^\top Q_e\,\hat s_k}_{J_{track}}
 ```
 
 with $J_{smooth}$ as in [Section 1.5](#15-smooth-inputs) and $J_{\text{goal state}}$ as in
-[Section 3.1](#31-arrival-pull-both-controllers).
+[Section 3.1](#31-goal-state-cost-both-controllers).
 
 ### 2.1 Energy per meter
 
@@ -243,9 +243,9 @@ start with; the tuning chose 3 s, $n_\eta$ = 6):
 
 $\eta^*(w_x, w_z)$ is the marginal efficiency $d(TV)/dP_b$ at the speed to fly for that wind
 ([`experiments/custom/eta.py`](../experiments/custom/eta.py)): about 0.45 in still air, 0.47 in a 6 m/s
-headwind, 0.43 in an 8 m/s tailwind, and up to 0.6 in strong rising air (throttle near idle). The
-window is long on purpose: $\eta$ is the price of height the plane will spend later, so it should not
-chase gusts. A short window would buy height when it looks cheap and sell it when it looks dear.
+headwind, 0.43 in an 8 m/s tailwind, and up to 0.6 in strong rising air (throttle near idle). We
+started with a long window so that the price of height would not chase gusts, but the tuning chose the
+shortest one allowed (3 s), and a fixed 0.45 does about as well ([Section 4.2](#42-current-results-2026-12-11)).
 
 ### 2.3 The references
 
@@ -327,7 +327,7 @@ in lift, so it gave up 1–3 points in every lift case with a level goal. Code: 
 **Constraints:** the shared set in [Section 3](#3-constraints-both-controllers).
 
 **Tuning knobs.** The values above are the hand-picked starting point. The seven knobs below were
-tuned ([Section 4.3](#43-tuning)); the current results use run 3's tuned values. $R$ and the arrival pull
+tuned ([Section 4.3](#43-tuning)); the current results use run 3's tuned values. $R$ and the goal state cost
 are fixed.
 
 | Knob | Start value | Tuned (run 3, trial 152) | Search range | What it trades |
@@ -376,7 +376,7 @@ limit the solver still returns a plan instead of failing.
 A flight ends when the plane comes within $r_G$ of the goal, or as a miss once it is more than $r_G$
 past the goal's distance (in this 2D model it cannot turn back).
 
-### 3.1 Arrival pull (both controllers)
+### 3.1 Goal state cost (both controllers)
 
 Every flight starts in level flight at $V_C$. Near the goal both controllers are pulled toward the
 goal altitude, $V_C$ and level flight over the ground, with the same fixed weights, so they usually end
@@ -401,8 +401,9 @@ goal (it did once, by 2 cm, before this term).
 
 ## 4. How a flight is scored
 
-The headline number is the **fair energy**: battery energy used, corrected for the stored energy
-gained or lost between start and finish.
+The headline number is the **battery energy used**, $E_b$. On its own it would reward arriving low or slow,
+so every flight also gets a **fair energy**: battery energy used, corrected for the stored energy gained or
+lost between start and finish. The tuning uses the fair energy.
 
 ```math
 E_{fair} = \underbrace{E_b}_{\text{battery used}} \;-\; \frac{\overbrace{E_{end} - E_{start}}^{\text{height and speed gained}}}{\underbrace{\eta_{ref}}_{\text{exchange rate}}},
@@ -464,36 +465,67 @@ charts `<case>_final_flight.png`, `summary_final.csv`). The runner uses
 
 ### 4.2 Current results (2026-12-11)
 
-Fair-energy saving against the line MPC (positive = uses less), goal at the start altitude, with run 3's
-tuned knobs and $r_\alpha$ = 80000 for the energy MPC. Both MPCs predict with the wind measured at the
-plane only (the wind field is not given to them). All 26 flights reached the 1 m goal with no
-limit breached.
+Battery saved against the line MPC (positive = uses less), goal at the start altitude, with run 3's
+tuned knobs and $r_\alpha$ = 80000 for the energy MPC. **Battery used** is the headline number in the
+report and the slides: it is what the plane actually draws. **Fair energy** also corrects for small
+differences in arrival height and speed ([Section 4](#4-how-a-flight-is-scored)); it is the check, and what
+the tuning uses. Both MPCs predict with the wind measured at the plane only (the wind field is not given
+to them). All 26 flights reached the 1 m goal with no limit breached.
 
-| Case | Line MPC [J] | Energy MPC | Trip optimum | Share of the optimum's saving |
-|---|---|---|---|---|
-| still air | 7655 | 0.0% | +0.0% | - |
-| headwind 6 | 14888 | +7.3% | +7.7% | 95% |
-| tailwind 8 | 4647 | +1.7% | +1.9% | 91% |
-| thermal | 5211 | +39.6% | +44.4% | 89% |
-| downdraft | 12835 | +11.4% | +12.1% | 95% |
-| shear head 6 | 14888 | +6.8% | +24.2% | 28% |
-| shear tail 6 | 5152 | +1.2% | +2.9% | 39% |
-| front | 10139 | +2.7% | +4.3% | 64% |
-| front + lift at 1100 m | 8947 | +7.9% | +10.7% | 74% |
-| front + lift at 500 m | 7410 | +22.9% | +27.2% | 84% |
-| street | 9460 | +25.6% | +30.4% | 84% |
-| lee wave | 11927 | +25.1% | +30.9% | 81% |
-| mixed | 7952 | +21.7% | +25.5% | 85% |
+| Case | Line MPC battery [J] | Battery saved: energy MPC | Battery saved: trip optimum | Fair energy saved | Share of the optimum's fair saving |
+|---|---|---|---|---|---|
+| still air | 7655 | 0.0% | 0.0% | 0.0% | - |
+| headwind 6 | 14888 | 6.0% | 7.7% | 7.3% | 95% |
+| tailwind 8 | 4647 | 3.4% | 1.9% | 1.7% | 91% |
+| thermal | 5211 | 39.5% | 44.4% | 39.6% | 89% |
+| downdraft | 12835 | 11.5% | 12.1% | 11.4% | 95% |
+| shear head 6 | 14888 | 5.5% | 24.2% | 6.8% | 28% |
+| shear tail 6 | 5152 | 2.4% | 2.9% | 1.2% | 39% |
+| front | 10139 | 3.4% | 4.3% | 2.7% | 64% |
+| front + lift at 1100 m | 8947 | 8.7% | 10.7% | 7.9% | 74% |
+| front + lift at 500 m | 7410 | 23.8% | 27.2% | 22.9% | 84% |
+| street | 9460 | 25.5% | 30.4% | 25.6% | 84% |
+| lee wave | 11948 | 24.0% | 31.0% | 25.1% | 81% |
+| mixed | 7952 | 22.4% | 25.5% | 21.7% | 85% |
 
-The energy MPC saves 11–40% wherever there is vertical wind early enough to use (thermal, downdraft,
-front + lift at 500 m, street, wave, mixed), 2–7% in steady or changing horizontal wind (it flies the
-speed to fly for the measured wind instead of $V_C$), and ties in still air. It gets 81–95% of the trip
-optimum's saving in those vertical-wind cases. Compared with the earlier setup (run 2's knobs, both MPCs
-predicting with the wind field), the energy MPC flies almost the same (within 0.5% of its energy); the
-line MPC uses up to 2% more in rising air, since it no longer sees the lift coming, so the savings rose
-by up to 1.9 points (`results/archive/forecast_model_cases/` has the earlier flights). It gets least in wind that changes with height: in the
-headwind shear the optimum saves 24% by descending into weaker wind far earlier than a 10 s window can
-see. Videos and charts: `results/final_cases/` ([Section 4.1](#41-main-cases)).
+The energy MPC uses 11–40% less battery wherever there is vertical wind early enough to use (thermal,
+downdraft, front + lift at 500 m, street, wave, mixed), 3–6% less in steady or changing horizontal wind (it
+flies the speed to fly for the measured wind instead of $V_C$), and ties in still air. In fair energy these
+are 11–40% and 2–7%. The tailwind saves more battery than the optimum only because it arrives slower; fair
+energy corrects this. It gets 81–95% of the trip optimum's saving in those vertical-wind cases. It gets
+least in wind that changes with height: in the headwind shear the optimum saves 24% by descending into
+weaker wind far earlier than a 10 s window can see. Videos and charts: `results/final_cases/`
+([Section 4.1](#41-main-cases)).
+
+Compared with the earlier setup (run 2's knobs, both MPCs predicting with the wind field), the energy MPC
+flies almost the same (within 0.5% of its energy); the line MPC uses up to 2% more in rising air, since it
+no longer sees the lift coming, so the savings rose by up to 1.9 points
+(`results/archive/forecast_model_cases/` has the earlier flights).
+
+**Does the exchange rate $\eta$ matter?** The energy MPC on 11 of these cases with $\eta$ recomputed every
+step, and with $\eta$ fixed. Numbers are the extra battery used compared with recomputing it:
+
+| Case | $\eta = 1$ | $\eta = 0.45$ |
+|---|---|---|
+| still air | +8.1% | 0.0% |
+| headwind 6 | +4.8% | 0.0% |
+| tailwind 8 | +10.6% | 0.0% |
+| thermal | +6.4% | +0.7% |
+| downdraft | +6.6% | −0.1% |
+| front | +11.1% | 0.0% |
+| front + lift at 1100 m | +8.7% | 0.0% |
+| front + lift at 500 m | +13.8% | +0.3% |
+| street | +4.6% | −1.4% |
+| lee wave | −1.8% | −0.7% |
+| mixed | +16.8% | −0.8% |
+
+With $\eta = 1$ a joule of height counts the same as a joule of battery, although it takes about two joules
+of battery to buy it back, so the plane dives early to save battery and pays more to climb back. A fixed 0.45
+does about as well as recomputing: the price has to be about right, not exact.
+
+**Solve time.** A median solve takes 6 IPOPT iterations for the line MPC and 8 for the energy MPC (at most 14
+for either) over these 26 flights. On a laptop (Intel Core Ultra 9 285H, 10 flights in parallel) the median is
+25 ms and 30 ms, about 5–6% of the 0.5 s between solves.
 
 **Other controllers in the code** (not the main comparison)
 
@@ -545,12 +577,12 @@ python -m experiments.tuning.tune score --set test --knobs best
 
 Runs 1 and 2 scored the energy MPC against an earlier comparison controller (the line at the best
 speed for the measured horizontal wind), used while the design was developed; from run 3 on, the
-objective compares it with the line MPC. All numbers below are savings against the line MPC.
+objective compares it with the line MPC. All numbers below are fair-energy savings against the line MPC.
 
 | Run | Setup | Best (trial) |
 |---|---|---|
 | 1 (80 trials, 2026-12-10) | 43 flights, no wind errors, $R$ tuned, old tie-break | trial 67 |
-| 2 (160 trials, 2026-12-11) | 49 flights, fixed $R$, arrival pull, conservative scoring, new tie-break, wider ranges, seeded with the start values and trial 67 | trial 150 |
+| 2 (160 trials, 2026-12-11) | 49 flights, fixed $R$, goal state cost, conservative scoring, new tie-break, wider ranges, seeded with the start values and trial 67 | trial 150 |
 | 3 (160 trials, 2026-12-11) | as run 2, objective against the line MPC, $r_\alpha$ = 80000, both MPCs predicting with the measured wind only, seeded with trial 150 and the start values | trial 152 |
 
 The ten best trials of run 2, and again of run 3, score almost the same, so the optimum is a broad
@@ -569,11 +601,20 @@ The first three rows used the earlier setup, where both MPCs predicted with the 
 Run 3 gains little over run 2: the same 12.5% test mean (better on 63 of 69 flights, mostly by less than
 half a point) and one unclean tuning flight instead of two. The text below is for run 3.
 
-On the test set the energy MPC saves +10.8% on the 30 random winds (up to +74%), +15.9% on the 33
-flights with wind errors, and +3.2% on the 6 level-goal flights with horizontal wind only. The
-three losses are all still air with wind errors and the goal 50 m above or below (−1% to −5%):
-with nothing to gain from the wind, the energy MPC likely loses on how it splits the climb or descent
-when the wind is noisy. The two unclean test flights are `custom_front_lift|-50|2` and `|3` (lift with
+On the test set the energy MPC uses 12.0% less battery on average (median 8.2%; 21.0% on the tuning set),
+and less on 59 of the 69 flights. The three best flights average 48% less and the three worst 7% more.
+
+In fair energy it saves +10.8% on the 30 random winds (up to +74%), +15.9% on the 33 flights with wind
+errors, and +3.2% on the 6 level-goal flights with horizontal wind only. The three fair-energy losses above
+1% are all still air with wind errors and the goal 50 m above or below (−1% to −5%).
+
+**Why the worst flight loses** (`still_air|-50|2`: 9.1% more battery, 5.1% in fair energy). The noise acts as
+about 0.7 m/s of sinking air for the first two thirds of the trip. The energy MPC speeds up to get through
+it, but this sink changes with time, not place, and fades on its own, so the extra speed is wasted. With
+the vertical wind ignored in its targets the loss is only 0.5%, and in a steady 0.6 m/s sink it uses 1.5%
+less battery than the line MPC: reacting to the measured wind pays when that wind lasts.
+
+The two unclean test flights are `custom_front_lift|-50|2` and `|3` (lift with
 the goal 50 m below), 0.6 s and 3.3 s outside the goal cone (limit 0.5 s); with the forecast in the
 prediction (run 2) they were 0.6–0.7 s. The line MPC itself is not clean on 2 tuning flights and 2 test
 flights. The tuned knobs are in `results/tuning/best_knobs.json`, run 2's
@@ -803,7 +844,8 @@ P_b = \frac{P_{air}}{\eta_0},
 P_{air} = \underbrace{T V}_{\text{useful push}} + \underbrace{\tfrac{1}{2}\, T\, (V_d - V)}_{\text{lost in the propeller wash}}
 ```
 
-$\eta_0 = 0.6$ is **assumed**, not measured.
+$\eta_0 = 0.6$ is **assumed**, not measured: a placeholder for a more detailed battery-to-thrust efficiency model,
+in which the battery, speed controller, motor and blade losses would change with throttle and airspeed.
 
 **Mechanical energy** (height and speed are both stored energy)
 
@@ -912,7 +954,7 @@ setup is still in `flightlab.Simulator`.
 | $Q$ on $[z - z_{line}, V - V_C, \gamma - \gamma_{line}]$ (line MPC) | 2000, 50, 2000 J per unit error squared, plus the ±0.5 m band |
 | $Q_e$ on $[V - V^*, \gamma - \gamma^*]$ (energy MPC) | 64.4, 1998 J per unit error squared (tuned; start 50, 2000), end weight 1.99 $P_e$ |
 | Wind average, $\eta$ average (energy MPC) | none (instantaneous), 3 s (tuned; start 30 s) |
-| Arrival pull (all) | 50 on altitude within about 15 m of the goal; 20 on speed and on climb rate within about 40 m |
+| Goal state cost (all) | 50 on altitude within about 15 m of the goal; 20 on speed and on climb rate within about 40 m |
 | Tie band $\epsilon_e$, funnel slope $c_f$, funnel weight $q_f$ (energy MPC) | 0.141 J/m, 0.047, 0.129 J/m² (tuned; start 0.005, 0.03, 2) |
 
 **Cruise check** (steady level flight in still air, from [`tools/x8_trim.py`](../tools/x8_trim.py)):
@@ -934,7 +976,7 @@ setup is still in `flightlab.Simulator`.
 - The simulated plane is integrated with fine fixed RK4 substeps (0.02 s, inputs held for each 0.5 s
   MPC step) and feels the true wind, so the MPC's model (0.1 s substeps, measured wind held constant) is not
   an exact copy of it.
-- Both controllers share the model, limits, goal cone, $r_t$, arrival pull, solver settings and start
+- Both controllers share the model, limits, goal cone, $r_t$, goal state cost, solver settings and start
   (the energy MPC has 4 times the line MPC's $r_\alpha$); they differ in what they track (the line at
   $V_C$, or $V^*$ and $\gamma^*$ from the measured wind inside the soft goal funnel).
 - $R$ is set from physical limits by Bryson's rule, not tuned ([Section 1.5](#15-smooth-inputs)). The energy MPC's own knobs are tuned on a
