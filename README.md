@@ -23,6 +23,7 @@ for tuning it uses 12% less on average.
 |---|---|
 | Presentation video (YouTube) | [youtu.be/feZ7Xd5SMFY](https://youtu.be/feZ7Xd5SMFY) |
 | Report (PDF) | [reports/final_report.pdf](reports/final_report.pdf) (LaTeX source in [reports/final_report_source/](reports/final_report_source/)) |
+| Slides (PDF) | [reports/final_presentation.pdf](reports/final_presentation.pdf) |
 | Model, controllers, every number | [docs/model_and_mpc.md](docs/model_and_mpc.md) |
 | Flight videos and charts, 13 cases | [results/final_cases/](results/final_cases/) (`<case>_final.mp4`, `<case>_final_flight.png`) |
 | Tuned knobs and test-set scores | [results/tuning/](results/tuning/) (`best_knobs.json`, `score_test_best.csv`) |
@@ -41,11 +42,11 @@ for tuning it uses 12% less on average.
       main_pair.py        flies both controllers and the trip optimum on the 13 main cases
       tuning/             flight sets (cases.py) and Bayesian tuning with Optuna (tune.py)
       custom/, shear/     earlier studies (see "Earlier stages" below)
-    analysis/             fair energy and metrics, plots, videos
+    analysis/             fair energy and metrics, plots, videos; report/ makes the report's figures
     tests/                pytest checks
     tools/                X8 cruise numbers and step checks
     docs/                 the math (model_and_mpc.md); archive/ holds earlier stages
-    reports/              the final report (PDF and LaTeX source); archive/ holds earlier study reports
+    reports/              the final report (PDF and LaTeX source) and slides; archive/ holds earlier study reports
     results/              final_cases/ (videos and charts), tuning/; archive/ holds earlier runs
 
 ## Setup
@@ -67,6 +68,10 @@ MP4 videos need ffmpeg (add `--gif` to make GIFs instead).
     # tuning (49 flights) and the held-out test set (69 flights)
     python -m experiments.tuning.tune optimize --trials 160
     python -m experiments.tuning.tune score --set test --knobs best
+
+    # the report's extra flights (eta, worst flight, smoothing) and its six figures; needs the 13 main cases above
+    python -m analysis.report.flights
+    python -m analysis.report.figures
 
 `MAX_WORKERS` sets the number of worker processes (default 10). `PREDICT_WIND=forecast` makes the MPCs
 predict with the wind field instead of the measured wind (the earlier setup). Details and the meaning
